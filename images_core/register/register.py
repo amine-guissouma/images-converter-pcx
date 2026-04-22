@@ -1,13 +1,7 @@
-from images_core.converter.pcx.pcx_encoding_detector import PcxEncodingDetector
+from typing import Dict, Type
 from images_core.detector_image.image_format_enum import ImageFormat
-from images_core.converter.pcx.pcx_register import PCX_REGISTRY
 
-REGISTRY = {
-    ImageFormat.PCX : PCX_REGISTRY
 
-}
+REGISTRY: Dict[ImageFormat, Dict[object, Type]] = {}
 
-IMAGE_ENCODING_REGISTRY = {
-    ImageFormat.PCX : PcxEncodingDetector
-}
-
+IMAGE_ENCODING_REGISTRY: Dict[ImageFormat, Type] = {}

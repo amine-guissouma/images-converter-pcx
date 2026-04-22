@@ -8,7 +8,6 @@ class EncodingDetector:
     @staticmethod
     def get(image_format:ImageFormat)-> BaseEncodingDetector:
         registry = IMAGE_ENCODING_REGISTRY
-
         decoder = registry.get(image_format)
 
         if decoder is None:

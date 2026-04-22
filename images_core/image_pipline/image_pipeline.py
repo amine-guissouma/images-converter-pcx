@@ -3,7 +3,7 @@ from pathlib import Path
 
 from images_core.interface.base_encoding_detector import BaseEncodingDetector
 from images_core.utils.file_utils import load_binary_file
-from images_core.detector_image.imageformatdetector import ImageFormatDetector
+from images_core.detector_image.image_format_detector import ImageFormatDetector
 from images_core.detector_image.select_encoding_detector import EncodingDetector
 
 from images_core.Encoder.pcx_256_Encoder import Pcx256Encoder
