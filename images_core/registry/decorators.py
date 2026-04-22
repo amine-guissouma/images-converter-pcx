@@ -1,5 +1,5 @@
-from images_core.register.register import REGISTRY, IMAGE_ENCODING_REGISTRY
-from images_core.detector_image.image_format_enum import ImageFormat
+from images_core.registry.register import REGISTRY, IMAGE_ENCODING_REGISTRY
+from images_core.core.detection.image_format_enum import ImageFormat
 
 
 def register_decoder(image_format: ImageFormat, encoding):

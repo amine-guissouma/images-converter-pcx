@@ -1,5 +1,5 @@
 
-from images_core.domain_image.pcx_Image_data import PCXImage
+from images_core.domain.image import PCXImage
 
 
 # =========================================================

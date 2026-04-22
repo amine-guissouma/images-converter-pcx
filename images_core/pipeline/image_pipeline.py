@@ -1,16 +1,16 @@
 import enum
 from pathlib import Path
 
-from images_core.interface.base_encoding_detector import BaseEncodingDetector
-from images_core.utils.file_utils import load_binary_file
-from images_core.detector_image.image_format_detector import ImageFormatDetector
-from images_core.detector_image.select_encoding_detector import EncodingDetector
+from images_core.core.interface.base_encoding_detector import BaseEncodingDetector
+from images_core.infrastructure.file_utils import load_binary_file
+from images_core.core.detection.image_format_detector import ImageFormatDetector
+from images_core.core.detection.encoding_detector import EncodingDetector
 
-from images_core.Encoder.pcx_256_Encoder import Pcx256Encoder
-from images_core.detector_encoding.select_decoder import DecoderFactory
-from images_core.interface.base_Image_decoder import BaseImageDecoder
-from images_core.detector_image.image_format_enum import ImageFormat
-from images_core.domain_image.pcx_Image_data import PCXImage
+from images_core.encoder.pcx_256_Encoder import Pcx256Encoder
+from images_core.core.detection.decoder_factory import DecoderFactory
+from images_core.core.interface.base_Image_decoder import BaseImageDecoder
+from images_core.core.detection.image_format_enum import ImageFormat
+from images_core.domain.image import PCXImage
 
 
 class PiplineImageToPcx256:

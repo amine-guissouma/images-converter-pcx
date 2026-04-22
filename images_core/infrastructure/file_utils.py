@@ -1,8 +1,8 @@
 from pathlib import Path
 
 
-from images_core.image_exception.image_exception import ErrorPathNotFound
-from images_core.utils.security.path_validator import validate_path
+from images_core.exception.image_exception import ErrorPathNotFound
+from images_core.infrastructure.path_validator import validate_path
 
 
 def load_binary_file(path: Path) -> bytes:

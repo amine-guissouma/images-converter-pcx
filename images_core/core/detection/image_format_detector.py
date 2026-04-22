@@ -1,4 +1,4 @@
-from images_core.detector_image.image_format_enum import ImageFormat
+from images_core.core.detection.image_format_enum import ImageFormat
 
 
 class ImageFormatDetector:

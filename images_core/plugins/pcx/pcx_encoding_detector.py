@@ -1,12 +1,12 @@
-from images_core.converter.pcx.pcx_encoding_enum import PcxEncoding
-from images_core.detector_image.image_format_enum import ImageFormat
-from images_core.image_exception.image_exception import (
+from images_core.plugins.pcx.pcx_encoding_enum import PcxEncoding
+from images_core.core.detection.image_format_enum import ImageFormat
+from images_core.exception.image_exception import (
     InvalidImageFormatError,
     CorruptedImageError
 )
 
-from images_core.interface.base_encoding_detector import BaseEncodingDetector
-from images_core.register.decorators import register_encoding_detector
+from images_core.core.interface.base_encoding_detector import BaseEncodingDetector
+from images_core.registry.decorators import register_encoding_detector
 
 
 @register_encoding_detector(ImageFormat.PCX)

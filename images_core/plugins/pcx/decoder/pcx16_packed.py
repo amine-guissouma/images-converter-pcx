@@ -2,12 +2,12 @@
 # =========================================================
 from typing import Any
 
-from images_core.converter.pcx.pcx_encoding_enum import PcxEncoding
-from images_core.detector_image.image_format_enum import ImageFormat
-from images_core.domain_image.pcx_Image_data import PCXImage
-from images_core.image_exception.image_exception import InvalidImageFormatError
-from images_core.interface.base_Image_decoder import BaseImageDecoder
-from images_core.register.decorators import register_decoder
+from images_core.plugins.pcx.pcx_encoding_enum import PcxEncoding
+from images_core.core.detection.image_format_enum import ImageFormat
+from images_core.domain.image import PCXImage
+from images_core.exception.image_exception import InvalidImageFormatError
+from images_core.core.interface.base_Image_decoder import BaseImageDecoder
+from images_core.registry.decorators import register_decoder
 
 
 @register_decoder(ImageFormat.PCX, PcxEncoding.COLORS_16_PACKED)

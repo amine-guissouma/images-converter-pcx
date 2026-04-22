@@ -1,7 +1,7 @@
 from abc import ABC
 from typing import List, Tuple
 
-from images_core.domain_image.pcx_Image_data import PCXImage
+from images_core.domain.image import PCXImage
 
 class BaseImageDecoder(ABC):
     @staticmethod

@@ -2,7 +2,7 @@ import sys
 from pathlib import Path
 from typing import List
 
-from images_core.image_exception.image_exception import ForbiddenPath
+from images_core.exception.image_exception import ForbiddenPath
 
 
 
