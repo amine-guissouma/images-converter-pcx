@@ -11,8 +11,11 @@ from images_core.registry.decorators import register_encoding_detector
 
 @register_encoding_detector(ImageFormat.PCX)
 class PcxEncodingDetector(BaseEncodingDetector):
+
     @staticmethod
     def detect(data: bytes) -> PcxEncoding:
+        """ Détecte le type PCX à partir du binaire """
+
         if not data or data[0] != 0x0A:
             raise InvalidImageFormatError("Not a PCX file")
 
