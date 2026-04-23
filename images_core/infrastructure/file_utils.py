@@ -1,7 +1,9 @@
+import shutil
 from pathlib import Path
 
 
 from images_core.exception.image_exception import ErrorPathNotFound
+from images_core.infrastructure.debug_print import print_result
 from images_core.infrastructure.path_validator import validate_path
 
 
@@ -32,6 +34,26 @@ def save_pcx(path: str, data: bytes):
     # SAVE PCX FILE POUR DEBUG
     # --------------------------------------------------
     path: Path = validate_path(path)
+
+    # créer les dossiers parents si ils n'existent pas
+    path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "wb") as f:
         f.write(data)
-    print(f"image save {Path(path)}")
+    print_result("Dossier image save",path.resolve())
+
+
+
+
+def delete_directory(path: str):
+    dossier = Path(path)
+
+    if dossier.exists() and dossier.is_dir():
+        shutil.rmtree(dossier)
+        print_result("Dossier inexistant",dossier.resolve())
+    else:
+        print_result("Dossier inexistant",dossier.resolve())
+
+
+
+
+
