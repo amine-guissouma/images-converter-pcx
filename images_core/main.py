@@ -13,6 +13,8 @@ folder_out = "../_files_test/out/"
 
 FOLDER_IMAGE: Dict[str, str] = {
     "pcx16_packed.pcx": "pcx",
+    "png_indexed_alpha.png": "png",
+    "png_Rgb.png": "png",
 }
 
 # clean output
@@ -27,7 +29,7 @@ def run_pipeline():
             file_src = f"{folder_src}/{folder}/{file_name}"
             name, ext = file_name.split(".")
 
-            file_out = f"{folder_out}/{folder}/{ext}_rebuild.{name}.pcx"
+            file_out = f"{folder_out}/{folder}/{name}_rebuild.pcx"
 
             print(f"\n🚀 start process - {file_name}")
 

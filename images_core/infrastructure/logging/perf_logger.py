@@ -1,5 +1,6 @@
 import time
-from typing import Callable, TypeVar
+from functools import wraps
+from typing import Callable, TypeVar, Optional
 
 from colorama import Fore, Style
 
@@ -23,7 +24,25 @@ T = TypeVar("T")
 # =========================================================
 LOG_FILE = create_log_file(PERF_LOG_DIR)
 
+# =========================================================
+# DECORATOR
+# =========================================================
+def measure_perf(label: str, step: str, enabled: Optional[bool] = None):
+    def decorator(func: Callable):
 
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            # priorité au paramètre local
+            is_enabled = ENABLE_PERF if enabled is None else enabled
+
+            if not is_enabled:
+                return func(*args, **kwargs)
+
+            return measure(label, step, lambda: func(*args, **kwargs))
+
+        return wrapper
+
+    return decorator
 # =========================================================
 # MEASURE
 # =========================================================
@@ -72,7 +91,7 @@ def format_text(step: str, label: str, duration: float, success: bool, error: st
     status = (
         f"{Fore.LIGHTGREEN_EX}OK{Style.RESET_ALL}"
         if success
-        else f"{Fore.LIGHTRED_EX}FAIL ({error}){Style.RESET_ALL}"
+        else f"{Fore.RED} FAIL → {Style.RESET_ALL} {error}"
     )
 
     return f"{perf} {step_f} {label} {arrow} {value} {status}"
