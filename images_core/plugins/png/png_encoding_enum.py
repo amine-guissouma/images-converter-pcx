@@ -10,32 +10,32 @@ class PngEncoding(Enum):
     """
 
     # Standard 8-bit types
-    GRAYSCALE =         "PNG type GRAYSCALE"            # 256 niveaux de gris (1 canal → 2^8)
+    GRAYSCALE =         "PNG Encoding GRAYSCALE"            # 256 niveaux de gris (1 canal → 2^8)
 
-    RGB =               "PNG type RGB"                  # ~16.7M couleurs (256^3)
+    RGB =               "PNG Encoding RGB"                  # ~16.7M couleurs (256^3)
 
-    INDEXED =           "PNG type INDEXED"              # ≤ 256 couleurs (palette)
+    INDEXED =           "PNG Encoding INDEXED"              # ≤ 256 couleurs (palette)
 
-    INDEXED_ALPHA =     "PNG type INDEXED ALPHA"        # ≤ 256 couleurs + transparence (tRNS)
+    INDEXED_ALPHA =     "PNG Encoding INDEXED ALPHA"        # ≤ 256 couleurs + transparence (tRNS)
 
-    GRAYSCALE_ALPHA =   "PNG type GRAYSCALE ALPHA"      # 256 gris + alpha (65K combinaisons)
+    GRAYSCALE_ALPHA =   "PNG Encoding GRAYSCALE ALPHA"      # 256 gris + alpha (65K combinaisons)
 
-    RGBA =              "PNG type RGBA"                 # ~16.7M couleurs + alpha (~4.29B combinaisons)
+    RGBA =              "PNG Encoding RGBA"                 # ~16.7M couleurs + alpha (~4.29B combinaisons)
 
     # 16-bit variants
-    GRAYSCALE_16 =      "PNG type GRAYSCALE 16 BIT"     # 65 536 niveaux de gris (2^16)
+    GRAYSCALE_16 =      "PNG Encoding GRAYSCALE 16 BIT"     # 65 536 niveaux de gris (2^16)
 
-    RGB_16 =            "PNG type RGB 16 BIT"           # ~281 trillions couleurs (65536^3)
+    RGB_16 =            "PNG Encoding RGB 16 BIT"           # ~281 trillions couleurs (65536^3)
 
-    RGBA_16 =           "PNG type RGBA 16 BIT"          # ~281T couleurs + alpha (~1.8e19 combinaisons)
+    RGBA_16 =           "PNG Encoding RGBA 16 BIT"          # ~281T couleurs + alpha (~1.8e19 combinaisons)
 
     # Low bit depth
-    GRAYSCALE_1 =       "PNG type GRAYSCALE 1 BIT"  # 2 couleurs
-    GRAYSCALE_2 =       "PNG type GRAYSCALE 2 BIT"  # 4 couleurs
-    GRAYSCALE_4 =       "PNG type GRAYSCALE 4 BIT"  # 16 couleurs
+    GRAYSCALE_1 =       "PNG Encoding GRAYSCALE 1 BIT"  # 2 couleurs
+    GRAYSCALE_2 =       "PNG Encoding GRAYSCALE 2 BIT"  # 4 couleurs
+    GRAYSCALE_4 =       "PNG Encoding GRAYSCALE 4 BIT"  # 16 couleurs
 
     # fallback
-    UNKNOWN             = "PNG type UNKNOWN"
+    UNKNOWN             = "PNG Encoding UNKNOWN"
 
 
     # todo a redeifir a une autre place
