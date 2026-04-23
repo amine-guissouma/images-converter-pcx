@@ -49,7 +49,7 @@ def delete_directory(path: str):
 
     if dossier.exists() and dossier.is_dir():
         shutil.rmtree(dossier)
-        print_result("Dossier inexistant",dossier.resolve())
+        print_result("Dossier supprimé",dossier.resolve())
     else:
         print_result("Dossier inexistant",dossier.resolve())
 
