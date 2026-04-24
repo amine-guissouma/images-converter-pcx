@@ -41,12 +41,12 @@ class ImageServiceException(Exception):
 #  TOO MANY COLORS (PCX LIMIT)
 # --------------------------------------------------
 class TooManyColorsError(ImageServiceException):
-    def __init__( self, color_count: int, limit: int = 256, image_info: Optional[Any] = None):
+    def __init__( self, color_count: int, image_info: Optional[Any] = None,limit: int = 256):
         self.color_count: int = color_count
         self.limit: int = limit
         self.image_info: Optional[Any] = image_info
 
-        message: str = f"Too many colors ({color_count} > {limit})"
+        message: str = f"[error] [Too Many Colors ] {image_info} ( current :{color_count} >limit: {limit} )"
 
         super().__init__(
             message=message,
