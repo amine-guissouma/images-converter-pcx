@@ -4,7 +4,7 @@ from typing import List, Tuple
 
 from images_core.core.detection.image_format_enum import ImageFormat
 from images_core.core.interface.base_Image_decoder import BaseImageDecoder
-from images_core.domain.image import PCXImage
+from images_core.domain.image import PCXImage, Palette, Color
 from images_core.exception.image_exception import InvalidImageFormatError
 from images_core.plugins.png.png_encoding_enum import PngEncoding
 from images_core.registry.decorators import register_decoder
@@ -89,22 +89,27 @@ class PngType_INDEXED_ALPHA(BaseImageDecoder):
         return height
 
     @staticmethod
-    def _get_palette(data: bytes) -> List[Tuple[int, int, int]]:
-        _, _, _, palette, _ = PngType_INDEXED_ALPHA._parse(data)
+    def _get_palette(data: bytes) -> Palette:
+        _, _, _, colors_list, _ = PngType_INDEXED_ALPHA._parse(data)
+        return PngType_INDEXED_ALPHA.make_palette(colors_list)
 
-        rgb_palette: List[Tuple[int, int, int]] = []
+    @staticmethod
+    def make_palette(data: bytes) ->Palette:
+        colors = [ PngType_INDEXED_ALPHA._get_color(data, i)for i in range(0, len(data), 3)]
+        while len(colors) < 256:
+            colors.append(Color(r=0, g=0, b=0))
+        return Palette(colors=colors)
 
-        for i in range(0, len(palette), 3):
-            rgb_palette.append((
-                palette[i],
-                palette[i + 1],
-                palette[i + 2]
-            ))
+    @staticmethod
+    def _get_color(data: bytes, i: int) -> Color:
+        return Color(
+            r = data[i],
+            g = data[i + 1],
+            b = data[i + 2]
+        )
 
-        while len(rgb_palette) < 256:
-            rgb_palette.append((0, 0, 0))
 
-        return rgb_palette
+
 
     @staticmethod
     def _get_pixels(data: bytes) -> List[int]:

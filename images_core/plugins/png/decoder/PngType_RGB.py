@@ -1,10 +1,11 @@
+from dataclasses import dataclass
 from typing import List, Tuple
 import struct
 import zlib
 
 from images_core.core.detection.image_format_enum import ImageFormat
 from images_core.core.interface.base_Image_decoder import BaseImageDecoder
-from images_core.domain.image import PCXImage
+from images_core.domain.image import PCXImage, Palette, Color
 from images_core.exception.image_exception import (
     InvalidImageFormatError,
     TooManyColorsError
@@ -12,6 +13,10 @@ from images_core.exception.image_exception import (
 from images_core.plugins.png.png_encoding_enum import PngEncoding
 from images_core.registry.decorators import register_decoder
 
+
+# =========================================================
+# DECODER
+# =========================================================
 
 @register_decoder(ImageFormat.PNG, PngEncoding.RGB)
 class PngType_RGB(BaseImageDecoder):
@@ -21,6 +26,9 @@ class PngType_RGB(BaseImageDecoder):
     # =========================================================
     @staticmethod
     def to_image(data: bytes, force: bool = False) -> PCXImage:
+        """
+        Convertit un PNG RGB en image interne PCXImage.
+        """
         width, height, pixels, palette = PngType_RGB._decode(data, force)
         return PCXImage(width=width, height=height, pixels=pixels, palette=palette)
 
@@ -29,11 +37,13 @@ class PngType_RGB(BaseImageDecoder):
     # =========================================================
     @staticmethod
     def _decode(data: bytes, force: bool):
+        """
+        Pipeline principal de décodage PNG.
+        """
         width, height = PngType_RGB._parse_header(data)
         idat = PngType_RGB._parse_chunks(data)
         raw = PngType_RGB._decompress_idat(idat)
-        pixels = PngType_RGB._decode_scanlines(raw, width, height, force)
-        palette = PngType_RGB._build_palette(pixels)
+        pixels, palette = PngType_RGB._decode_scanlines(raw, width, height, force)
 
         return width, height, pixels, palette
 
@@ -42,26 +52,35 @@ class PngType_RGB(BaseImageDecoder):
     # =========================================================
     @staticmethod
     def _parse_header(data: bytes) -> Tuple[int, int]:
+        """
+        Lit et valide le header PNG (IHDR).
+        """
         if not data.startswith(b"\x89PNG\r\n\x1a\n"):
             raise InvalidImageFormatError("Not a PNG file")
 
-        ihdr_index = data.find(b'IHDR')
-        if ihdr_index == -1:
-            raise InvalidImageFormatError("Invalid PNG structure")
+        offset = 8
+        length = struct.unpack(">I", data[offset:offset + 4])[0]
+        chunk_type = data[offset + 4:offset + 8]
 
-        ihdr_data = data[ihdr_index + 4: ihdr_index + 17]
-        width, height, _, color_type, _, _, _ = struct.unpack(">IIBBBBB", ihdr_data)
+        if chunk_type != b'IHDR':
+            raise InvalidImageFormatError("Missing IHDR")
 
-        if color_type != 2:
-            raise InvalidImageFormatError("Not RGB PNG")
+        ihdr_data = data[offset + 8:offset + 8 + length]
+        width, height, bit_depth, color_type, _, _, _ = struct.unpack(">IIBBBBB", ihdr_data)
+
+        if color_type != 2 or bit_depth != 8:
+            raise InvalidImageFormatError("Only RGB 8-bit PNG supported")
 
         return width, height
 
     # =========================================================
-    # 2. CHUNKS PARSING
+    # 2. CHUNKS
     # =========================================================
     @staticmethod
     def _parse_chunks(data: bytes) -> bytes:
+        """
+        Extrait les chunks IDAT du PNG.
+        """
         chunks = []
         offset = 8
 
@@ -84,17 +103,27 @@ class PngType_RGB(BaseImageDecoder):
     # =========================================================
     @staticmethod
     def _decompress_idat(idat: bytes) -> bytes:
+        """
+        Décompresse les données IDAT via zlib.
+        """
         try:
             return zlib.decompress(idat)
         except zlib.error as e:
             raise InvalidImageFormatError(f"Zlib error: {e}")
 
     # =========================================================
-    # 4. SCANLINES + INDEXING
+    # 4. SCANLINES + PALETTE
     # =========================================================
     @staticmethod
-    def _decode_scanlines(raw: bytes, width: int, height: int, force: bool) -> List[int]:
-
+    def _decode_scanlines(
+        raw: bytes,
+        width: int,
+        height: int,
+        force: bool
+    ) -> Tuple[List[int], Palette]:
+        """
+        Convertit les scanlines RGB en indices + palette structurée.
+        """
         stride = width * 3 + 1
         mv = memoryview(raw)
 
@@ -107,41 +136,45 @@ class PngType_RGB(BaseImageDecoder):
         color_count = 0
 
         for y in range(height):
-            base = y * stride + 1
-            row = mv[base: base + width * 3]
+            row_start = y * stride
+            filter_type = mv[row_start]
 
-            for i in range(0, len(row), 3):
+            if filter_type != 0:
+                raise NotImplementedError(f"PNG filter {filter_type} not supported")
 
-                c = (row[i] << 16) | (row[i + 1] << 8) | row[i + 2]
-                idx = get(c)
+            row = mv[row_start + 1: row_start + 1 + width * 3]
+
+            for i in range(0, width * 3, 3):
+                r = row[i]
+                g = row[i + 1]
+                b = row[i + 2]
+
+                key = (r << 16) | (g << 8) | b
+                idx = get(key)
 
                 if idx is None:
-                    if not force and color_count >= 256:
-                        raise TooManyColorsError(color_count, "PNG RGB")
-
-                    idx = color_count
-                    palette_map[c] = idx
-                    color_count += 1
-
-                if idx >= 256:
-                    idx = 255
+                    if color_count >= 256:
+                        if not force:
+                            raise TooManyColorsError(color_count, "PNG RGB")
+                        idx = 255
+                    else:
+                        idx = color_count
+                        palette_map[key] = idx
+                        color_count += 1
 
                 append_index(idx)
 
-        return list(indexed_pixels)
+        # =====================================================
+        # BUILD PALETTE OBJECT
+        # =====================================================
+        colors = [Color(0, 0, 0) for _ in range(256)]
 
-    # =========================================================
-    # 5. PALETTE BUILD
-    # =========================================================
-    @staticmethod
-    def _build_palette(pixels: List[int]) -> List[Tuple[int, int, int]]:
+        for color, idx in palette_map.items():
+            r = (color >> 16) & 0xFF
+            g = (color >> 8) & 0xFF
+            b = color & 0xFF
+            colors[idx] = Color(r, g, b)
 
-        # re-scan unique colors from indices is NOT possible safely,
-        # so we rebuild via index mapping trick (fast approach kept minimal)
+        palette = Palette(colors=colors)
 
-        # NOTE: optimal version would return palette_map from scan step
-        # but we keep compatibility with current architecture
-
-        # fallback grayscale-safe palette (placeholder stable behavior)
-        palette = [(i, i, i) for i in range(256)]
-        return palette
+        return list(indexed_pixels), palette

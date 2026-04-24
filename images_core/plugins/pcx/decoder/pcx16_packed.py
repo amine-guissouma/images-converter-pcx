@@ -1,10 +1,10 @@
 # DECODER (4-bit PCX → IMAGE)
 # =========================================================
-from typing import Any
+from typing import Any, List
 
 from images_core.plugins.pcx.pcx_encoding_enum import PcxEncoding
 from images_core.core.detection.image_format_enum import ImageFormat
-from images_core.domain.image import PCXImage
+from images_core.domain.image import PCXImage, Palette, Color
 from images_core.exception.image_exception import InvalidImageFormatError
 from images_core.core.interface.base_Image_decoder import BaseImageDecoder
 from images_core.registry.decorators import register_decoder
@@ -51,16 +51,16 @@ class Pcx16Packed(BaseImageDecoder):
         return y1 - y0 + 1
 
     @staticmethod
-    def _get_palette(data: bytes):
-        palette = []
+    def _get_palette(data: bytes)-> Palette:
+        return Palette(colors= [Pcx16Packed._get_color(data, i) for i in range(16)])
 
-        for i in range(16):
-            r = data[16 + i * 3]
-            g = data[16 + i * 3 + 1]
+    @staticmethod
+    def _get_color(data: bytes, i: int) -> Color:
+        return Color(
+            r = data[16 + i * 3],
+            g = data[16 + i * 3 + 1],
             b = data[16 + i * 3 + 2]
-            palette.append((r, g, b))
-
-        return palette
+        )
 
     @staticmethod
     def _get_pixels(data: bytes) -> list[Any]:

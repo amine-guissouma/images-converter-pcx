@@ -1,5 +1,5 @@
 
-from images_core.domain.image import PCXImage
+from images_core.domain.image import PCXImage, Palette
 
 
 # =========================================================
@@ -105,11 +105,16 @@ class Pcx256Encoder:
     # PALETTE BUILDER (256)
     # =========================================================
     @staticmethod
-    def _build_palette(palette_16):
-        palette = bytearray([0x0C])
+    def _build_palette(palette: Palette) -> bytearray:
+        """
+        Convertit Palette -> format PCX 256 couleurs.
+        """
+        out = bytearray([0x0C])
+
+        colors = palette.colors
 
         for i in range(256):
-            r, g, b = palette_16[i % len(palette_16)]
-            palette.extend([r, g, b])
+            pixel = colors[i % len(colors)]
+            out.extend([pixel.r, pixel.g, pixel.b])
 
-        return palette
+        return out
