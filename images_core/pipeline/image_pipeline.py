@@ -1,18 +1,3 @@
-import enum
-from pathlib import Path
-
-from images_core.core.interface.base_encoding_detector import BaseEncodingDetector
-from images_core.infrastructure.file_utils import load_binary_file
-from images_core.core.detection.image_format_detector import ImageFormatDetector
-from images_core.core.detection.encoding_detector import EncodingDetector
-
-from images_core.encoder.pcx_256_Encoder import Pcx256Encoder
-from images_core.core.detection.decoder_factory import DecoderFactory
-from images_core.core.interface.base_Image_decoder import BaseImageDecoder
-from images_core.core.detection.image_format_enum import ImageFormat
-from images_core.domain.image import PCXImage
-
-
 from pathlib import Path
 import enum
 
@@ -36,7 +21,7 @@ class PiplineImageToPcx256:
     # =========================================================
     @staticmethod
     @measure_perf("PIPELINE", "process")
-    def process(path: str) -> bytes:
+    def process(path: str, force: bool = False) -> bytes:
 
         data = PiplineImageToPcx256._load(path)
 
@@ -46,7 +31,7 @@ class PiplineImageToPcx256:
 
         decoder = PiplineImageToPcx256._get_decoder(image_format, encoding)
 
-        image = PiplineImageToPcx256._decode(decoder, data)
+        image = PiplineImageToPcx256._decode(decoder, data,force)
 
         return PiplineImageToPcx256._encode(image)
 
@@ -77,8 +62,8 @@ class PiplineImageToPcx256:
 
     @staticmethod
     @measure_perf("PIPELINE", "decode image")
-    def _decode(decoder: BaseImageDecoder, data: bytes) -> PCXImage:
-        return decoder.to_image(data)
+    def _decode(decoder: BaseImageDecoder, data: bytes,force: bool = False) -> PCXImage:
+        return decoder.to_image(data,force)
 
     @staticmethod
     @measure_perf("PIPELINE", "encode pcx256")

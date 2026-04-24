@@ -54,17 +54,25 @@ def measure(label: str, step: str, func: Callable[[], T]) -> T:
 
     try:
         result = func()
-        success = True
-        error_msg = ""
+
     except Exception as e:
-        result = None
-        success = False
-        error_msg = str(e)
+        end = time.perf_counter()
+        duration_ms = (end - start) * 1000
+
+        line = format_text(step, label, duration_ms, False, str(e))
+
+        if ENABLE_PRINT_PERF:
+            print(line)
+
+        if ENABLE_FILE_LOG_PERF:
+            write_log(LOG_FILE, line)
+
+        raise  # ✅ relance EXACTEMENT la même exception
 
     end = time.perf_counter()
     duration_ms = (end - start) * 1000
 
-    line = format_text(step, label, duration_ms, success, error_msg)
+    line = format_text(step, label, duration_ms, True, "")
 
     if ENABLE_PRINT_PERF:
         print(line)
@@ -72,11 +80,7 @@ def measure(label: str, step: str, func: Callable[[], T]) -> T:
     if ENABLE_FILE_LOG_PERF:
         write_log(LOG_FILE, line)
 
-    if not success:
-        raise Exception(error_msg)
-
     return result
-
 
 # =========================================================
 # FORMATTER
