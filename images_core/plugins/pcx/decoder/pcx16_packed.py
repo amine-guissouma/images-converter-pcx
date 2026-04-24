@@ -14,7 +14,7 @@ from images_core.registry.decorators import register_decoder
 class Pcx16Packed(BaseImageDecoder):
 
     @staticmethod
-    def to_image(data: bytes) -> PCXImage:
+    def to_image(data: bytes,force: bool = False) -> PCXImage:
         """Decode PCX 4-bit packed → rebuild clean image object"""
 
         # --------------------------------

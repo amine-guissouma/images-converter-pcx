@@ -17,7 +17,7 @@ class PngType_INDEXED_ALPHA(BaseImageDecoder):
     # PUBLIC
     # =========================================================
     @staticmethod
-    def to_image(data: bytes) -> PCXImage:
+    def to_image(data: bytes,force: bool = False) -> PCXImage:
         return PCXImage(
             width=PngType_INDEXED_ALPHA._get_width(data),
             height=PngType_INDEXED_ALPHA._get_height(data),

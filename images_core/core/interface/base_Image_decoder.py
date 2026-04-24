@@ -5,7 +5,7 @@ from images_core.domain.image import PCXImage
 
 class BaseImageDecoder(ABC):
     @staticmethod
-    def to_image(data: bytes) -> PCXImage:
+    def to_image(data: bytes,force: bool = False) -> PCXImage:
         pass
 
     @staticmethod
