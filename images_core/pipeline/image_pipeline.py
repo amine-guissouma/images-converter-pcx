@@ -6,6 +6,7 @@ from images_core.core.interface.base_Image_decoder import BaseImageDecoder
 from images_core.core.interface.base_encoding_detector import BaseEncodingDetector
 from images_core.domain.image import PCXImage
 from images_core.encoder.pcx_256_Encoder import Pcx256Encoder
+from images_core.infrastructure.debug_print import print_result
 from images_core.infrastructure.file_utils import load_binary_file
 from images_core.core.detection.image_format_detector import ImageFormatDetector
 from images_core.core.detection.encoding_detector import EncodingDetector
@@ -56,7 +57,7 @@ class PiplineImageToPcx256:
         return detector.detect(data)
 
     @staticmethod
-    @measure_perf("PIPELINE", "get decoder")
+    @measure_perf("PIPELINE", "get decoder",enabled_param_info=True)
     def _get_decoder(image_format: ImageFormat, encoding: enum) -> BaseImageDecoder:
         return DecoderFactory.get(image_format, encoding)
 

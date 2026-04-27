@@ -13,9 +13,13 @@ folder_src = "../_files_test/src/"
 folder_out = "../_files_test/out/"
 
 FOLDER_IMAGE: Dict[str, str] = {
+    # traitement  ok
     "pcx16_packed.pcx": "pcx",
     "png_indexed_alpha.png": "png",
     "png_Rgb.png": "png",
+    "PngINDEXED.png": "png",
+
+
 }
 
 # clean output
@@ -23,7 +27,7 @@ delete_directory(folder_out)
 
 
 def run_pipeline():
-    total_start = measure("TOTAL PIPELINE","START", lambda: None)
+    measure("TOTAL PIPELINE","START", lambda: None)
 
     for file_name, folder in FOLDER_IMAGE.items():
         file_src = f"{folder_src}/{folder}/{file_name}"
@@ -32,19 +36,19 @@ def run_pipeline():
         file_out = f"{folder_out}/{folder}/{name}_rebuild.pcx"
         force =False
 
-        print(f"\n🚀 start process - {file_name}")
-        try:
-            binary_pcx_256 = measure(f"{file_name}","PIPELINE" ,
-                lambda:PiplineImageToPcx256.process(file_src,force=force)
-            )
-        except TooManyColorsError as e_too_many_colors:
-            force =True
-            print("[ erreur TooManyColorsError ] sans ->  force ")
-            print(e_too_many_colors)
+        print(f"\n🚀--------------- start process - {file_name} ----------------------🚀")
 
-        except Exception as e :
-            print("[ erreur inatendue ] sans->  force ")
-            print(e)
+        if not force:
+            try:
+                binary_pcx_256 = measure(f"{file_name}","PIPELINE" ,lambda:PiplineImageToPcx256.process(file_src,force=force)
+        )
+            except TooManyColorsError as e_too_many_colors:
+                force =True
+                print_result_erreur("[ erreur | sans ->  force ] ", e_too_many_colors)
+
+            except Exception as e :
+                print_result_erreur("[ erreur inatendue | sans ->  force ] ", e)
+
 
         if  force :
             try:
@@ -54,20 +58,17 @@ def run_pipeline():
                     lambda: PiplineImageToPcx256.process(file_src, force=force)
                 )
             except TooManyColorsError as e_too_many_colors:
-                print("[ erreur TooManyColorsError ] avec ->  force ")
-
-                print_result_erreur(e_too_many_colors)
+                print_result_erreur("[ erreur | avec ->  force ] ", e_too_many_colors)
 
             except Exception as e:
-                print("[ erreur inatendue ] avec ->  force ")
-                print(e)
+                print_result_erreur("[ erreur inatendue | avec ->  force ] ", e)
+
             finally:
                 force = False
 
         # save step (optionally included or not)
-        measure(f"{file_name}","SAVE",
-            lambda: save_pcx(file_out, binary_pcx_256)
-        )
+        measure(f"{file_name}","SAVE", lambda: save_pcx(file_out, binary_pcx_256) )
+        print(f"----------------- end  process - {file_name} -----------------------\n")
 
     measure("TOTAL PIPELINE ","END", lambda: None)
 
