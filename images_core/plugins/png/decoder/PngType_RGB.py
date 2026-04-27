@@ -6,7 +6,7 @@ import zlib
 from images_core.core.detection.image_format_enum import ImageFormat
 from images_core.core.interface.base_Image_decoder import BaseImageDecoder
 from images_core.domain.image import PCXImage, Palette, Color
-from images_core.exception.image_exception import InvalidImageFormatError, TooManyColorsError
+from images_core.exception.image_exception import InvalidImageFormatError, TooManyColorsError, ImageProcessNotImplementedError
 from images_core.plugins.png.png_encoding_enum import PngEncoding
 from images_core.registry.decorators import register_decoder
 
@@ -41,6 +41,7 @@ class PngType_RGB(BaseImageDecoder):
 
         idat = PngType_RGB._parse_chunks(data)
         raw = PngType_RGB._decompress_idat(idat)
+
         pixels, palette = PngType_RGB._decode_scanlines(raw, width, height, force)
 
         return width, height, pixels, palette
@@ -147,7 +148,7 @@ class PngType_RGB(BaseImageDecoder):
             filter_type = mv[row_start]
 
             if filter_type != 0:
-                raise NotImplementedError(f"PNG filter {filter_type} not supported")
+                raise ImageProcessNotImplementedError(message=f"{ PngEncoding.RGB }filter {filter_type} not supported", details=PngEncoding.RGB.value)
 
             row = mv[row_start + 1: row_start + 1 + width * 3]
 
@@ -183,7 +184,7 @@ class PngType_RGB(BaseImageDecoder):
 
     @staticmethod
     def _get_palette(palette_map: dict[int, int]) -> Palette:
-        return Palette(colors = [PngType_RGB._get_color(data)  for data, idx in palette_map.items()])
+        return Palette(colors=[PngType_RGB._get_color(data) for data, idx in palette_map.items()])
 
     @staticmethod
     def _get_color(data) -> Color:

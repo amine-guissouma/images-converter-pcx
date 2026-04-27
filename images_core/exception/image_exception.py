@@ -14,6 +14,7 @@ class ImageErrorCode(Enum):
     CORRUPTED_IMAGE = "CORRUPTED_IMAGE"
     IMAGE_ERROR = "IMAGE_ERROR"  #
     FORBIDDEN = "IMAGE_FORBIDDEN"
+    NOT_IMPLEMENTED ="NOT_IMPLEMENTED"
 
 # --------------------------------------------------
 #  BASE EXCEPTION
@@ -135,6 +136,13 @@ class ForbiddenPath(ImageServiceException):
     def __init__(self, message: str, details=None):
         super().__init__(
             message=message,
-            code=ImageServiceException.FORBIDDEN,  #
+            code=ImageErrorCode.FORBIDDEN,  #
+            details=details
+        )
+class ImageProcessNotImplementedError(ImageServiceException):
+    def __init__(self, message: str="Image process Not implemented" , details=None):
+        super().__init__(
+            message=message,
+            code=ImageErrorCode.NOT_IMPLEMENTED,  #
             details=details
         )

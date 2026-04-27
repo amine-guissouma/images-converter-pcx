@@ -5,7 +5,7 @@ from typing import List, Tuple
 class PCXImage:
     width: int
     height: int
-    pixels: Color
+    pixels: List[int]
     palette: Palette
 
 @dataclass(frozen=True)
