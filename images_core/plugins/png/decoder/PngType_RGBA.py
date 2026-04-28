@@ -1,4 +1,4 @@
-from typing import List, Tuple
+from typing import Tuple, List
 import struct
 import zlib
 
@@ -17,177 +17,203 @@ from images_core.registry.decorators import register_decoder
 @register_decoder(ImageFormat.PNG, PngEncoding.RGBA)
 class PngType_RGBA(BaseImageDecoder):
 
+    # =========================================================
+    # PUBLIC API
+    # =========================================================
     @staticmethod
     def to_image(data: bytes, force: bool = False) -> PCXImage:
-        width, height, pixels, palette = PngType_RGBA._decode(data, force)
-        return PCXImage(width=width, height=height, pixels=pixels, palette=palette)
+        w, h, px, pal = PngType_RGBA._decode(data, force)
+        return PCXImage(width=w, height=h, pixels=px, palette=pal)
 
+    # =========================================================
+    # PIPELINE
+    # =========================================================
     @staticmethod
     def _decode(data: bytes, force: bool):
         width, height = PngType_RGBA._parse_header(data)
         idat = PngType_RGBA._parse_chunks(data)
-        raw = PngType_RGBA._decompress_idat(idat)
+        raw = zlib.decompress(idat)
+
         pixels, palette = PngType_RGBA._decode_scanlines(raw, width, height, force)
+
         return width, height, pixels, palette
 
+    # =========================================================
+    # HEADER
+    # =========================================================
     @staticmethod
     def _parse_header(data: bytes) -> Tuple[int, int]:
-        if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+        if data[:8] != b"\x89PNG\r\n\x1a\n":
             raise InvalidImageFormatError("Not a PNG file")
 
-        offset = 8
-        length = struct.unpack(">I", data[offset:offset + 4])[0]
-        chunk_type = data[offset + 4:offset + 8]
+        length = struct.unpack(">I", data[8:12])[0]
 
-        if chunk_type != b'IHDR':
+        if data[12:16] != b'IHDR':
             raise InvalidImageFormatError("Missing IHDR")
 
-        ihdr = data[offset + 8:offset + 8 + length]
-        width, height, bit_depth, color_type, *_ = struct.unpack(">IIBBBBB", ihdr)
+        ihdr = data[16:16 + length]
+
+        width, height, bit_depth, color_type, *_ = struct.unpack(
+            ">IIBBBBB", ihdr
+        )
 
         if color_type != 6 or bit_depth != 8:
             raise InvalidImageFormatError("Only RGBA 8-bit PNG supported")
 
         return width, height
 
+    # =========================================================
+    # CHUNKS
+    # =========================================================
     @staticmethod
     def _parse_chunks(data: bytes) -> bytes:
-        chunks = []
         offset = 8
+        out = bytearray()
 
         while offset < len(data):
             length = struct.unpack(">I", data[offset:offset + 4])[0]
             chunk_type = data[offset + 4:offset + 8]
 
+            chunk_data_start = offset + 8
+            chunk_data_end = chunk_data_start + length
+
+            crc_expected = struct.unpack(">I", data[chunk_data_end:chunk_data_end + 4])[0]
+
+            # CRC check (sécurité)
+            crc_actual = zlib.crc32(data[offset + 4:chunk_data_end]) & 0xffffffff
+
+            if crc_expected != crc_actual:
+                raise InvalidImageFormatError("CRC mismatch")
+
             if chunk_type == b"IDAT":
-                chunks.append(data[offset + 8:offset + 8 + length])
+                out.extend(data[chunk_data_start:chunk_data_end])
 
-            offset += 12 + length
+            if chunk_type == b"IEND":
+                break
 
-        if not chunks:
+            offset += length + 12
+
+        if not out:
             raise InvalidImageFormatError("No IDAT chunks found")
 
-        return b"".join(chunks)
-
-    @staticmethod
-    def _decompress_idat(idat: bytes) -> bytes:
-        try:
-            return zlib.decompress(idat)
-        except zlib.error as e:
-            raise InvalidImageFormatError(f"Zlib error: {e}")
-
-    # =========================================================
-    # FILTER ENGINE
-    # =========================================================
-    @staticmethod
-    def _apply_filter(filter_type: int, row: memoryview, prev_row: bytearray, bpp: int) -> bytearray:
-        result = bytearray(len(row))
-
-        for i in range(len(row)):
-            left = result[i - bpp] if i >= bpp else 0
-            up = prev_row[i] if prev_row else 0
-            up_left = prev_row[i - bpp] if (prev_row and i >= bpp) else 0
-
-            if filter_type == 0:
-                val = row[i]
-
-            elif filter_type == 1:  # Sub
-                val = (row[i] + left) & 0xFF
-
-            elif filter_type == 2:  # Up
-                val = (row[i] + up) & 0xFF
-
-            elif filter_type == 3:  # Average
-                val = (row[i] + ((left + up) // 2)) & 0xFF
-
-            elif filter_type == 4:  # Paeth
-                p = left + up - up_left
-                pa = abs(p - left)
-                pb = abs(p - up)
-                pc = abs(p - up_left)
-
-                if pa <= pb and pa <= pc:
-                    pr = left
-                elif pb <= pc:
-                    pr = up
-                else:
-                    pr = up_left
-
-                val = (row[i] + pr) & 0xFF
-
-            else:
-                raise ImageProcessNotImplementedError(
-                    message=f"Unsupported PNG filter {filter_type}"
-                )
-
-            result[i] = val
-
-        return result
+        return bytes(out)
 
     # =========================================================
     # SCANLINES
     # =========================================================
     @staticmethod
-    def _decode_scanlines(
-        raw: bytes,
-        width: int,
-        height: int,
-        force: bool
-    ) -> Tuple[List[int], Palette]:
+    def _decode_scanlines( raw: bytes, width: int, height: int, force: bool) -> Tuple[List[int], Palette]:
 
-        stride = width * 4 + 1
+        expected_size = height * (1 + width * 4)
+        if len(raw) < expected_size:
+            raise InvalidImageFormatError("Corrupted scanline data")
+
         mv = memoryview(raw)
 
         palette_map: dict[int, int] = {}
-        indexed_pixels: List[int] = []
+        pixels: List[int] = []
 
         color_count = 0
-        prev_row = None
+        prev = bytearray(width * 4)
 
-        for y in range(height):
-            row_start = y * stride
-            filter_type = mv[row_start]
+        pm_get = palette_map.get
+        pm_set = palette_map.__setitem__
+        pixels_append = pixels.append
 
-            raw_row = mv[row_start + 1: row_start + 1 + width * 4]
+        i = 0
 
-            row = PngType_RGBA._apply_filter( filter_type, raw_row, prev_row, bpp=4)
+        for _ in range(height):
 
-            prev_row = row
+            filter_type = mv[i]
+            i += 1
 
-            for i in range(0, width * 4, 4):
-                r = row[i]
-                g = row[i + 1]
-                b = row[i + 2]
-                a = row[i + 3] / 255.0
+            row = mv[i:i + width * 4]
+            i += width * 4
 
-                # FLATTEN alpha
-                fr = int(r * a + 255 * (1 - a))
-                fg = int(g * a + 255 * (1 - a))
-                fb = int(b * a + 255 * (1 - a))
+            out = PngType_RGBA._apply_filter(filter_type, prev, row, width)
+            prev = out
+
+            for p in range(0, width * 4, 4):
+
+                r = out[p]
+                g = out[p + 1]
+                b = out[p + 2]
+                a = out[p + 3]
+
+                # Flatten alpha → fond blanc
+                fr = (r * a + 255 * (255 - a)) // 255
+                fg = (g * a + 255 * (255 - a)) // 255
+                fb = (b * a + 255 * (255 - a)) // 255
 
                 key = (fr << 16) | (fg << 8) | fb
 
-                idx = palette_map.get(key)
+                idx = pm_get(key)
 
                 if idx is None:
                     if color_count >= 256 and force:
                         idx = 255
                     else:
                         idx = color_count
+                        pm_set(key, idx)
+                        color_count += 1
 
-                    palette_map[key] = idx
-                    color_count += 1
+                pixels_append(idx)
 
-                indexed_pixels.append(idx)
-
-        if color_count > 256:
-            if not force:
-                raise TooManyColorsError(color_count, PngEncoding.RGBA.value)
+        if color_count > 256 and not force:
+            raise TooManyColorsError(color_count, PngEncoding.RGBA.value)
 
         palette = PngType_RGBA._get_palette(palette_map)
 
-        return indexed_pixels, palette
+        return pixels, palette
 
+    # =========================================================
+    # FILTERS
+    # =========================================================
+    @staticmethod
+    def _apply_filter(filter_type: int, prev: bytearray, row: memoryview, width: int) -> bytearray:
+        out = bytearray(width * 4)
+
+        if filter_type == 0:
+            out[:] = row
+
+        elif filter_type == 1:  # Sub
+            for x in range(width * 4):
+                left = out[x - 4] if x >= 4 else 0
+                out[x] = (row[x] + left) & 0xFF
+
+        elif filter_type == 2:  # Up
+            for x in range(width * 4):
+                out[x] = (row[x] + prev[x]) & 0xFF
+
+        elif filter_type == 3:  # Avg
+            for x in range(width * 4):
+                left = out[x - 4] if x >= 4 else 0
+                up = prev[x]
+                out[x] = (row[x] + ((left + up) >> 1)) & 0xFF
+
+        elif filter_type == 4:  # Paeth
+            for x in range(width * 4):
+                left = out[x - 4] if x >= 4 else 0
+                up = prev[x]
+                up_left = prev[x - 4] if x >= 4 else 0
+
+                p = left + up - up_left
+                pa = abs(p - left)
+                pb = abs(p - up)
+                pc = abs(p - up_left)
+
+                pr = left if pa <= pb and pa <= pc else (up if pb <= pc else up_left)
+
+                out[x] = (row[x] + pr) & 0xFF
+
+        else:
+            raise ImageProcessNotImplementedError(f"Unsupported filter {filter_type}")
+
+        return out
+
+    # =========================================================
+    # PALETTE
+    # =========================================================
     @staticmethod
     def _get_palette(palette_map: dict[int, int]) -> Palette:
         return Palette(
