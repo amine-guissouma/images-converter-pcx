@@ -76,3 +76,11 @@ class PngChunkParser:
                 return chunk_data
 
         raise InvalidImageFormatError("Missing PLTE chunk")
+
+    @staticmethod
+    def extract_trns(data: bytes) -> bytes:
+        for chunk_type, chunk_data in PngChunkParser.iter_chunks(data):
+            if chunk_type ==  PngChunkType.tRNS.value:
+                return chunk_data
+
+        raise InvalidImageFormatError("Missing tRNS chunk")

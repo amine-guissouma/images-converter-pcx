@@ -1,11 +1,13 @@
+from typing import List, Tuple
 import struct
 import zlib
-from typing import List, Tuple
 
 from images_core.core.detection.image_format_enum import ImageFormat
 from images_core.core.interface.base_Image_decoder import BaseImageDecoder
 from images_core.domain.image import PCXImage, Palette, Color
 from images_core.exception.image_exception import InvalidImageFormatError
+from images_core.plugins.png.parsing.chunk_parser import PngChunkParser
+from images_core.plugins.png.parsing.pngHeaderParser import PngHeaderParser
 from images_core.plugins.png.png_encoding_enum import PngEncoding
 from images_core.registry.decorators import register_decoder
 
@@ -14,130 +16,103 @@ from images_core.registry.decorators import register_decoder
 class PngType_INDEXED_ALPHA(BaseImageDecoder):
 
     # =========================================================
-    # PUBLIC
+    # PUBLIC API
     # =========================================================
     @staticmethod
-    def to_image(data: bytes,force: bool = False) -> PCXImage:
-        return PCXImage(
-            width=PngType_INDEXED_ALPHA._get_width(data),
-            height=PngType_INDEXED_ALPHA._get_height(data),
-            pixels=PngType_INDEXED_ALPHA._get_pixels(data),
-            palette=PngType_INDEXED_ALPHA._get_palette(data)
+    def to_image(data: bytes, force: bool = False) -> PCXImage:
+        w, h, px, pal = PngType_INDEXED_ALPHA._decode(data, force)
+        return PCXImage(width=w, height=h, pixels=px, palette=pal)
+
+    # =========================================================
+    # PIPELINE
+    # =========================================================
+    @staticmethod
+    def _decode(data: bytes, force: bool):
+        width, height =PngHeaderParser.parse(data,expected_encoding=PngEncoding.INDEXED_ALPHA)
+        idat = PngChunkParser.extract_idat(data)
+        plte = PngChunkParser.extract_plte(data)
+        trns = PngChunkParser.extract_trns(data)
+
+        raw = zlib.decompress(idat)
+
+        pixels = PngType_INDEXED_ALPHA._decode_scanlines(
+            raw, width, height, trns
         )
 
-    # =========================================================
-    # INTERNAL PARSING (shared helper)
-    # =========================================================
-    @staticmethod
-    def _parse(data: bytes):
-        if not data.startswith(b"\x89PNG\r\n\x1a\n"):
-            raise InvalidImageFormatError("Not a PNG file")
+        palette = PngType_INDEXED_ALPHA._build_palette(plte)
 
-        ihdr_index = data.find(b'IHDR')
-        if ihdr_index == -1:
-            raise InvalidImageFormatError("Invalid PNG structure")
+        return width, height, pixels, palette
 
-        ihdr_data = data[ihdr_index + 4: ihdr_index + 4 + 13]
-        width, height, bit_depth, color_type, _, _, _ = struct.unpack(">IIBBBBB", ihdr_data)
-
-        if color_type != 3:
-            raise InvalidImageFormatError("Not an indexed PNG")
-
-        idat_data = b""
-        palette = None
-        trns = None
-
-        offset = 8
-
-        while offset < len(data):
-            length = struct.unpack(">I", data[offset:offset + 4])[0]
-            chunk_type = data[offset + 4:offset + 8]
-            chunk_data = data[offset + 8:offset + 8 + length]
-
-            if chunk_type == b"IDAT":
-                idat_data += chunk_data
-
-            elif chunk_type == b"PLTE":
-                palette = chunk_data
-
-            elif chunk_type == b"tRNS":
-                trns = chunk_data
-
-            offset += 12 + length
-
-        if palette is None:
-            raise InvalidImageFormatError("Missing palette")
-
-        if len(palette) % 3 != 0:
-            raise InvalidImageFormatError("Invalid palette")
-
-        raw = zlib.decompress(idat_data)
-
-        return width, height, raw, palette, trns
 
     # =========================================================
-    # INTERFACE METHODS
+    # SCANLINES
     # =========================================================
     @staticmethod
-    def _get_width(data: bytes) -> int:
-        width, _, _, _, _ = PngType_INDEXED_ALPHA._parse(data)
-        return width
+    def _decode_scanlines( raw: bytes, width: int, height: int, trns: bytes) -> List[int]:
 
-    @staticmethod
-    def _get_height(data: bytes) -> int:
-        _, height, _, _, _ = PngType_INDEXED_ALPHA._parse(data)
-        return height
-
-    @staticmethod
-    def _get_palette(data: bytes) -> Palette:
-        _, _, _, colors_list, _ = PngType_INDEXED_ALPHA._parse(data)
-        return PngType_INDEXED_ALPHA.make_palette(colors_list)
-
-    @staticmethod
-    def make_palette(data: bytes) ->Palette:
-        colors = [ PngType_INDEXED_ALPHA._get_color(data, i)for i in range(0, len(data), 3)]
-        while len(colors) < 256:
-            colors.append(Color(r=0, g=0, b=0))
-        return Palette(colors=colors)
-
-    @staticmethod
-    def _get_color(data: bytes, i: int) -> Color:
-        return Color(
-            r = data[i],
-            g = data[i + 1],
-            b = data[i + 2]
-        )
-
-
-
-
-    @staticmethod
-    def _get_pixels(data: bytes) -> List[int]:
-        width, height, raw, _, trns = PngType_INDEXED_ALPHA._parse(data)
+        expected_size = height * (1 + width)
+        if len(raw) < expected_size:
+            raise InvalidImageFormatError("Corrupted scanline data")
 
         pixels: List[int] = []
+        mv = memoryview(raw)
+
         i = 0
 
         for _ in range(height):
-            filter_type = raw[i]
+
+            filter_type = mv[i]
             i += 1
 
             if filter_type != 0:
-                raise InvalidImageFormatError(f"Unsupported PNG filter: {filter_type}")
+                raise InvalidImageFormatError(
+                    f"Unsupported PNG filter {filter_type}"
+                )
 
-            row = raw[i:i + width]
+            row = mv[i:i + width]
             i += width
 
             for idx in row:
-                alpha = 255
 
+                alpha = 255
                 if trns and idx < len(trns):
                     alpha = trns[idx]
 
-                # alpha flatten (white background)
+                # transparent = drop pixel (comme ton comportement actuel)
                 if alpha == 0:
                     pixels.append(255)
                 else:
                     pixels.append(idx)
 
         return pixels
+
+    # =========================================================
+    # PALETTE
+    # =========================================================
+    @staticmethod
+    def _build_palette(data: bytes) -> Palette:
+
+        if len(data) % 3 != 0:
+            raise InvalidImageFormatError("Invalid PLTE chunk")
+
+        return Palette(colors=PngType_INDEXED_ALPHA._build_colors(data))
+
+    # =========================================================
+    # COLORS
+    # =========================================================
+    @staticmethod
+    def _build_colors(data: bytes) -> List[Color]:
+        colors = [PngType_INDEXED_ALPHA._color(data, i) for i in range(0, len(data), 3)]
+
+        while len(colors) < 256:
+            colors.append(Color(0, 0, 0))
+
+        return colors
+
+    @staticmethod
+    def _color(data: bytes, i: int) -> Color:
+        return Color(
+            r=data[i],
+            g=data[i + 1],
+            b=data[i + 2]
+        )
