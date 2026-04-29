@@ -31,10 +31,11 @@ class PngChunkType(Enum):
     tRNS = b"tRNS"
 
 
+
 def _extract_chunk_types(data: bytes) -> set[bytes]:
     """Parse les chunks PNG et retourne leurs types"""
     chunks = set()
-    offset = 8  # skip signature
+    offset = 8  # skip PNG signature
 
     while offset + 8 <= len(data):
         try:
@@ -50,6 +51,25 @@ def _extract_chunk_types(data: bytes) -> set[bytes]:
 
     return chunks
 
+ENCODING_MAP = {
+    # LOW BIT DEPTH
+    (PngBitDepth.BIT_1, PngColorType.GRAYSCALE): PngEncoding.GRAYSCALE_1,
+    (PngBitDepth.BIT_2, PngColorType.GRAYSCALE): PngEncoding.GRAYSCALE_2,
+    (PngBitDepth.BIT_4, PngColorType.GRAYSCALE): PngEncoding.GRAYSCALE_4,
+
+    # 8 BIT
+    (PngBitDepth.BIT_8, PngColorType.GRAYSCALE): PngEncoding.GRAYSCALE,
+    (PngBitDepth.BIT_8, PngColorType.TRUECOLOR): PngEncoding.RGB,
+    (PngBitDepth.BIT_8, PngColorType.GRAYSCALE_ALPHA): PngEncoding.GRAYSCALE_ALPHA,
+    (PngBitDepth.BIT_8, PngColorType.TRUECOLOR_ALPHA): PngEncoding.RGBA,
+    (PngBitDepth.BIT_8, PngColorType.INDEXED): PngEncoding.INDEXED,
+
+    # 16 BIT
+    (PngBitDepth.BIT_16, PngColorType.GRAYSCALE): PngEncoding.GRAYSCALE_16,
+    (PngBitDepth.BIT_16, PngColorType.TRUECOLOR): PngEncoding.RGB_16,
+    (PngBitDepth.BIT_16, PngColorType.TRUECOLOR_ALPHA): PngEncoding.RGBA_16,
+}
+
 
 @register_encoding_detector(ImageFormat.PNG)
 class PngConverter(BaseEncodingDetector):
@@ -62,7 +82,7 @@ class PngConverter(BaseEncodingDetector):
         # 1. Signature PNG
         # =========================================================
         if not data.startswith(b"\x89PNG\r\n\x1a\n"):
-            raise InvalidImageFormatError(message="Not a PNG file")
+            raise InvalidImageFormatError("Not a PNG file")
 
         # =========================================================
         # 2. Vérification IHDR
@@ -71,7 +91,7 @@ class PngConverter(BaseEncodingDetector):
             return PngEncoding.UNKNOWN
 
         if data[12:16] != PngChunkType.IHDR.value:
-            raise InvalidImageFormatError(message="Missing IHDR chunk")
+            raise InvalidImageFormatError("Missing IHDR chunk")
 
         # =========================================================
         # 3. Lecture IHDR
@@ -86,69 +106,22 @@ class PngConverter(BaseEncodingDetector):
             return PngEncoding.UNKNOWN
 
         # =========================================================
-        # 4. Analyse des chunks (FIABLE)
+        # 4. Analyse des chunks
         # =========================================================
         chunk_types = _extract_chunk_types(data)
 
         has_trns = PngChunkType.tRNS.value in chunk_types
         has_plte = PngChunkType.PLTE.value in chunk_types
 
-        # =========================================================
-        # LOW BIT DEPTH (1 / 2 / 4)
-        # =========================================================
-        if color_type == PngColorType.GRAYSCALE:
-            if bit_depth == PngBitDepth.BIT_1:
-                return PngEncoding.GRAYSCALE_1
-            if bit_depth == PngBitDepth.BIT_2:
-                return PngEncoding.GRAYSCALE_2
-            if bit_depth == PngBitDepth.BIT_4:
-                return PngEncoding.GRAYSCALE_4
+        encoding = ENCODING_MAP.get((bit_depth, color_type))
 
-        # =========================================================
-        # 8 BIT
-        # =========================================================
-        if bit_depth == PngBitDepth.BIT_8:
-
-            if color_type == PngColorType.GRAYSCALE:
-                return PngEncoding.GRAYSCALE
-
-            if color_type == PngColorType.TRUECOLOR:
-                return PngEncoding.RGB
-
-            if color_type == PngColorType.INDEXED:
-                # PNG spec → PLTE obligatoire
-                if not has_plte:
-                    raise InvalidImageFormatError("Indexed PNG without PLTE")
-
-                if has_trns:
-                    return PngEncoding.INDEXED_ALPHA
-                return PngEncoding.INDEXED
-
-            if color_type == PngColorType.GRAYSCALE_ALPHA:
-                return PngEncoding.GRAYSCALE_ALPHA
-
-            if color_type == PngColorType.TRUECOLOR_ALPHA:
-                return PngEncoding.RGBA
-
+        if encoding is None:
             return PngEncoding.UNKNOWN
 
-        # =========================================================
-        # 16 BIT
-        # =========================================================
-        if bit_depth == PngBitDepth.BIT_16:
+        if encoding == PngEncoding.INDEXED:
+            if not has_plte:
+                raise InvalidImageFormatError("Indexed PNG without PLTE")
 
-            if color_type == PngColorType.GRAYSCALE:
-                return PngEncoding.GRAYSCALE_16
+            return PngEncoding.INDEXED_ALPHA if has_trns else PngEncoding.INDEXED
 
-            if color_type == PngColorType.TRUECOLOR:
-                return PngEncoding.RGB_16
-
-            if color_type == PngColorType.TRUECOLOR_ALPHA:
-                return PngEncoding.RGBA_16
-
-            return PngEncoding.UNKNOWN
-
-        # =========================================================
-        # FALLBACK
-        # =========================================================
-        return PngEncoding.UNKNOWN
+        return encoding
