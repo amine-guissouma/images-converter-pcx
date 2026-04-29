@@ -1,54 +1,36 @@
-from enum import Enum
+
 
 from images_core.core.detection.image_format_enum import ImageFormat
 from images_core.core.interface.base_encoding_detector import BaseEncodingDetector
 from images_core.exception.image_exception import InvalidImageFormatError
+from images_core.plugins.png.validation.png_validator import png_validator
+from images_core.plugins.png.layout.png_layout import PngChunkLayout, PngOffset
+from images_core.plugins.png.png_Enum.pngBitDepth import PngBitDepth
+from images_core.plugins.png.png_Enum.pngChunkType import PngChunkType
+from images_core.plugins.png.png_Enum.pngColorType import PngColorType
 from images_core.plugins.png.png_encoding_enum import PngEncoding
 from images_core.registry.decorators import register_encoding_detector
 
 
-class PngBitDepth(Enum):
-    BIT_1 = 1
-    BIT_2 = 2
-    BIT_4 = 4
-    BIT_8 = 8
-    BIT_16 = 16
-
-
-class PngColorType(Enum):
-    GRAYSCALE = 0
-    TRUECOLOR = 2
-    INDEXED = 3
-    GRAYSCALE_ALPHA = 4
-    TRUECOLOR_ALPHA = 6
-
-
-class PngChunkType(Enum):
-    IHDR = b"IHDR"
-    IDAT = b"IDAT"
-    PLTE = b"PLTE"
-    IEND = b"IEND"
-    tRNS = b"tRNS"
-
-
-
 def _extract_chunk_types(data: bytes) -> set[bytes]:
     """Parse les chunks PNG et retourne leurs types"""
-    chunks = set()
-    offset = 8  # skip PNG signature
 
-    while offset + 8 <= len(data):
+    chunks = set()
+    offset = PngOffset.IHDR_START  # skip PNG signature
+
+    while offset + PngChunkLayout.HEADER_SIZE <= len(data):
         try:
-            length = int.from_bytes(data[offset:offset + 4], "big")
-            chunk_type = data[offset + 4:offset + 8]
+
+            length = int.from_bytes( data[offset : offset + PngChunkLayout.LENGTH_SIZE],     "big" )
+            chunk_type = data[ offset + PngChunkLayout.LENGTH_SIZE : offset + PngChunkLayout.HEADER_SIZE]
 
             chunks.add(chunk_type)
 
-            offset += 8 + length + 4  # length + type + CRC
-
+            offset += (PngChunkLayout.HEADER_SIZE +length +PngChunkLayout.CRC_SIZE)
+            if offset > len(data):
+                break
         except Exception:
-            break
-
+                break
     return chunks
 
 ENCODING_MAP = {
@@ -78,26 +60,13 @@ class PngConverter(BaseEncodingDetector):
     def detect(data: bytes) -> PngEncoding:
         """Détecte le type PNG à partir du binaire"""
 
-        # =========================================================
-        # 1. Signature PNG
-        # =========================================================
-        if not data.startswith(b"\x89PNG\r\n\x1a\n"):
-            raise InvalidImageFormatError("Not a PNG file")
-
-        # =========================================================
-        # 2. Vérification IHDR
-        # =========================================================
-        if len(data) < 33:
-            return PngEncoding.UNKNOWN
-
-        if data[12:16] != PngChunkType.IHDR.value:
-            raise InvalidImageFormatError("Missing IHDR chunk")
+        png_validator.verify_file(data)
 
         # =========================================================
         # 3. Lecture IHDR
         # =========================================================
-        raw_bit_depth = data[24]
-        raw_color_type = data[25]
+        raw_bit_depth = data[PngOffset.IHDR_BIT_DEPTH]
+        raw_color_type = data[PngOffset.IHDR_COLOR_TYPE]
 
         try:
             bit_depth = PngBitDepth(raw_bit_depth)
@@ -125,3 +94,4 @@ class PngConverter(BaseEncodingDetector):
             return PngEncoding.INDEXED_ALPHA if has_trns else PngEncoding.INDEXED
 
         return encoding
+
