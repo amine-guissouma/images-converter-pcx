@@ -32,10 +32,13 @@ class PngType_RGB(BaseImageDecoder):
     # =========================================================
     @staticmethod
     def _decode(data: bytes, force: bool):
-        width, height =PngHeaderParser.parse(data,expected_encoding=PngEncoding.RGB)
+        width, height = PngHeaderParser.parse(data,expected_encoding=PngEncoding.RGB)
         idat = PngChunkParser.extract_idat(data)
+
         raw = zlib.decompress(idat)
+
         pixels, palette = PngType_RGB._decode_scanlines( raw, width, height, force )
+
         return width, height, pixels, palette
 
     # =========================================================
@@ -70,7 +73,7 @@ class PngType_RGB(BaseImageDecoder):
             row = mv[i:i + width * 3]
             i += width * 3
 
-            out = PngFilter.apply(filter_type, prev, row, width,PngChannels.TRUECOLOR.value)
+            out = PngFilter.apply(filter_type, prev, row, width,PngChannels.TRUECOLOR)
             prev = out
 
             for p in range(0, width * 3, 3):
@@ -103,12 +106,14 @@ class PngType_RGB(BaseImageDecoder):
     # =========================================================
     @staticmethod
     def _get_palette(palette_map: dict[int, int]) -> Palette:
-        return Palette(
-            colors=[
-                PngType_RGB._get_color(k)
-                for k, _ in sorted(palette_map.items(), key=lambda x: x[1])
-            ]
-        )
+        return Palette( colors=PngType_RGB._get_colors(palette_map))
+
+    @staticmethod
+    def _get_colors(palette_map: dict[int, int]) -> list[Color]:
+        return [
+            PngType_RGB._get_color(k)
+            for k, _ in sorted(palette_map.items(), key=lambda x: x[1])
+        ]
 
     @staticmethod
     def _get_color(data: int) -> Color:

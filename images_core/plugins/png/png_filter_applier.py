@@ -1,4 +1,5 @@
 from images_core.exception.image_exception import ImageProcessNotImplementedError
+from images_core.plugins.png.png_Enum.pngChannels import PngChannels
 from images_core.plugins.png.png_Enum.pngFilterType import PngFilterType
 
 
@@ -13,7 +14,7 @@ class PngFilter:
         prev: bytearray,
         row: memoryview,
         width: int,
-        channels: int
+        channels: PngChannels
     ) -> bytearray:
         """Applique le filtre PNG sur une ligne de pixels."""
 
@@ -29,25 +30,25 @@ class PngFilter:
         # SUB : pixel = pixel + gauche
         # =========================================================
         if filter_type == PngFilterType.SUB:
-            return PngFilter._sub(row, width, channels)
+            return PngFilter._sub(row, width, channels.value)
 
         # =========================================================
         # UP : pixel = pixel + pixel ligne précédente
         # =========================================================
         if filter_type == PngFilterType.UP:
-            return PngFilter._up(row, prev, width, channels)
+            return PngFilter._up(row, prev, width, channels.value)
 
         # =========================================================
         # AVG : pixel = pixel + moyenne(gauche, haut)
         # =========================================================
         if filter_type == PngFilterType.AVG:
-            return PngFilter._avg(row, prev, width, channels)
+            return PngFilter._avg(row, prev, width, channels.value)
 
         # =========================================================
         # PAETH : prédiction basée sur gauche / haut / haut-gauche
         # =========================================================
         if filter_type == PngFilterType.PAETH:
-            return PngFilter._paeth(row, prev, width, channels)
+            return PngFilter._paeth(row, prev, width, channels.value)
 
         # =========================================================
         # Cas invalide

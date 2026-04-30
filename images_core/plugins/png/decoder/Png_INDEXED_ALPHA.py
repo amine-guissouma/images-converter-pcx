@@ -39,7 +39,7 @@ class PngType_INDEXED_ALPHA(BaseImageDecoder):
             raw, width, height, trns
         )
 
-        palette = PngType_INDEXED_ALPHA._build_palette(plte)
+        palette = PngType_INDEXED_ALPHA._get_palette(plte)
 
         return width, height, pixels, palette
 
@@ -90,19 +90,19 @@ class PngType_INDEXED_ALPHA(BaseImageDecoder):
     # PALETTE
     # =========================================================
     @staticmethod
-    def _build_palette(data: bytes) -> Palette:
+    def _get_palette(data: bytes) -> Palette:
 
         if len(data) % 3 != 0:
             raise InvalidImageFormatError("Invalid PLTE chunk")
 
-        return Palette(colors=PngType_INDEXED_ALPHA._build_colors(data))
+        return Palette(colors=PngType_INDEXED_ALPHA._get_colors(data))
 
     # =========================================================
     # COLORS
     # =========================================================
     @staticmethod
-    def _build_colors(data: bytes) -> List[Color]:
-        colors = [PngType_INDEXED_ALPHA._color(data, i) for i in range(0, len(data), 3)]
+    def _get_colors(data: bytes) -> List[Color]:
+        colors = [PngType_INDEXED_ALPHA._get_color(data, i) for i in range(0, len(data), 3)]
 
         while len(colors) < 256:
             colors.append(Color(0, 0, 0))
@@ -110,7 +110,7 @@ class PngType_INDEXED_ALPHA(BaseImageDecoder):
         return colors
 
     @staticmethod
-    def _color(data: bytes, i: int) -> Color:
+    def _get_color(data: bytes, i: int) -> Color:
         return Color(
             r=data[i],
             g=data[i + 1],
