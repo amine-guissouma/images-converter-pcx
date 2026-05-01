@@ -1,5 +1,4 @@
-from typing import Tuple, List
-import struct
+from typing import List, Dict, Generator
 import zlib
 
 from images_core.plugins.png.parsing.chunk_parser import PngChunkParser
@@ -9,7 +8,8 @@ from images_core.core.interface.base_Image_decoder import BaseImageDecoder
 from images_core.domain.image import PCXImage, Palette, Color
 from images_core.exception.image_exception import (
     InvalidImageFormatError,
-    TooManyColorsError,)
+    TooManyColorsError,
+)
 from images_core.plugins.png.png_Enum.pngChannels import PngChannels
 from images_core.plugins.png.png_encoding_enum import PngEncoding
 from images_core.plugins.png.png_filter_applier import PngFilter
@@ -32,37 +32,46 @@ class PngType_RGB(BaseImageDecoder):
     # =========================================================
     @staticmethod
     def _decode(data: bytes, force: bool):
-        width, height = PngHeaderParser.parse(data,expected_encoding=PngEncoding.RGB)
-        idat = PngChunkParser.extract_idat(data)
 
+        width, height = PngHeaderParser.parse(
+            data,
+            expected_encoding=PngEncoding.RGB
+        )
+
+        idat = PngChunkParser.extract_idat(data)
         raw = zlib.decompress(idat)
 
-        pixels, palette = PngType_RGB._decode_scanlines( raw, width, height, force )
+        pixel_keys = list(
+            PngType_RGB._scanlines_generator(raw, width, height)
+        )
+
+        palette_map = PngType_RGB._build_palette_map(pixel_keys, 256, force)
+
+        pixels = PngType_RGB._build_pixels(pixel_keys, palette_map, force)
+
+        palette = PngType_RGB._build_palette(palette_map)
 
         return width, height, pixels, palette
 
     # =========================================================
-    # SCANLINES
+    # SCANLINES (GENERATOR)
     # =========================================================
     @staticmethod
-    def _decode_scanlines(raw: bytes, width: int, height: int, force: bool)-> Tuple[List[int], Palette]:
+    def _scanlines_generator(
+        raw: bytes,
+        width: int,
+        height: int
+    ) -> Generator[int, None, None]:
 
-        expected_size = height * (1 + width * 3)
-        if len(raw) < expected_size:
+        channels = PngChannels.TRUECOLOR.value
+        stride = width * channels
+
+        if len(raw) < height * (1 + stride):
             raise InvalidImageFormatError("Corrupted scanline data")
 
         mv = memoryview(raw)
 
-        palette_map: dict[int, int] = {}
-        pixels: List[int] = []
-
-        color_count = 0
-        prev = bytearray(width * 3)
-
-        pm_get = palette_map.get
-        pm_set = palette_map.__setitem__
-        pixels_append = pixels.append
-
+        prev = bytearray(stride)
         i = 0
 
         for _ in range(height):
@@ -70,53 +79,99 @@ class PngType_RGB(BaseImageDecoder):
             filter_type = mv[i]
             i += 1
 
-            row = mv[i:i + width * 3]
-            i += width * 3
+            row = mv[i:i + stride]
+            i += stride
 
-            out = PngFilter.apply(filter_type, prev, row, width,PngChannels.TRUECOLOR)
+            out = PngFilter.apply(
+                filter_type,
+                prev,
+                row,
+                width,
+                PngChannels.TRUECOLOR
+            )
+
             prev = out
 
-            for p in range(0, width * 3, 3):
+            for p in range(0, stride, 3):
+
                 r = out[p]
                 g = out[p + 1]
                 b = out[p + 2]
 
-                key = (r << 16) | (g << 8) | b
+                yield (r << 16) | (g << 8) | b
 
-                idx = pm_get(key)
+    # =========================================================
+    # PALETTE MAP
+    # =========================================================
+    @staticmethod
+    def _build_palette_map(
+        pixel_keys: List[int],
+        max_colors: int,
+        force: bool
+    ) -> Dict[int, int]:
 
-                if idx is None:
-                    if color_count >= 256 and force:
-                        idx = 255
-                    else:
-                        idx = color_count
-                        pm_set(key, idx)
-                        color_count += 1
+        palette_map: Dict[int, int] = {}
+        idx = 0
 
-                pixels_append(idx)
+        for key in pixel_keys:
 
-        if color_count > 256 and not force:
-            raise TooManyColorsError(color_count, PngEncoding.RGB.value)
+            if key not in palette_map:
 
-        palette = PngType_RGB._get_palette(palette_map)
+                if idx >= max_colors:
+                    if not force:
+                        raise TooManyColorsError(idx, "RGB")
+                    break
 
-        return pixels, palette
+                palette_map[key] = idx
+                idx += 1
+
+        return palette_map
+
+    # =========================================================
+    # PIXELS
+    # =========================================================
+    @staticmethod
+    def _build_pixels(
+        pixel_keys: List[int],
+        palette_map: Dict[int, int],
+        force: bool
+    ) -> List[int]:
+
+        pixels: List[int] = []
+        get = palette_map.get
+        append = pixels.append
+
+        for key in pixel_keys:
+
+            idx = get(key)
+
+            if idx is None:
+                if not force:
+                    raise KeyError(f"Unknown pixel key: {key}")
+                idx = 255
+
+            append(idx)
+
+        return pixels
+
     # =========================================================
     # PALETTE
     # =========================================================
     @staticmethod
-    def _get_palette(palette_map: dict[int, int]) -> Palette:
-        return Palette( colors=PngType_RGB._get_colors(palette_map))
+    def _build_palette(palette_map: Dict[int, int]) -> Palette:
 
-    @staticmethod
-    def _get_colors(palette_map: dict[int, int]) -> list[Color]:
-        return [
-            PngType_RGB._get_color(k)
-            for k, _ in sorted(palette_map.items(), key=lambda x: x[1])
-        ]
+        colors: List[Color] = [Color(0, 0, 0)] * len(palette_map)
 
+        for key, index in palette_map.items():
+            colors[index] = PngType_RGB.get_color(key)
+
+        return Palette(colors=colors)
+
+    # =========================================================
+    # COLOR CONVERTER
+    # =========================================================
     @staticmethod
-    def _get_color(data: int) -> Color:
+    def get_color(data: int) -> Color:
         return Color(
             r=(data >> 16) & 0xFF,
             g=(data >> 8) & 0xFF,
