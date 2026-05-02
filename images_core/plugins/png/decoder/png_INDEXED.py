@@ -1,6 +1,5 @@
-import struct
 import zlib
-from typing import List, Tuple
+from typing import List
 
 from images_core.core.detection.image_format_enum import ImageFormat
 from images_core.core.interface.base_Image_decoder import BaseImageDecoder
@@ -28,15 +27,18 @@ class PngType_INDEXED(BaseImageDecoder):
     # =========================================================
     @staticmethod
     def _decode(data: bytes, force: bool):
-        width, height =PngHeaderParser.parse(data,expected_encoding=PngEncoding.INDEXED)
+        width, height = PngHeaderParser.parse(
+            data,
+            expected_encoding=PngEncoding.INDEXED
+        )
+
         idat = PngChunkParser.extract_idat(data)
         raw = zlib.decompress(idat)
-
 
         pixels = PngType_INDEXED._decode_scanlines(raw, width, height)
 
         plte = PngChunkParser.extract_plte(data)
-        palette = PngType_INDEXED._get_palette(plte)
+        palette = PngType_INDEXED._build_palette(plte)
 
         return width, height, pixels, palette
 
@@ -46,14 +48,11 @@ class PngType_INDEXED(BaseImageDecoder):
     @staticmethod
     def _decode_scanlines(raw: bytes, width: int, height: int) -> List[int]:
 
-        expected_size = height * (1 + width)
-        if len(raw) < expected_size:
-            raise InvalidImageFormatError("Corrupted scanline data")
-
-        pixels: List[int] = []
         mv = memoryview(raw)
+        pixels: List[int] = []
 
         i = 0
+        append = pixels.append
 
         for _ in range(height):
 
@@ -62,13 +61,17 @@ class PngType_INDEXED(BaseImageDecoder):
 
             if filter_type != 0:
                 raise InvalidImageFormatError(
-                    f"Unsupported PNG filter {filter_type}"
+                    f"Unsupported PNG filter {filter_type} for INDEXED"
                 )
 
             row = mv[i:i + width]
             i += width
 
-            pixels.extend(row)
+            append_row = append
+            append_row_extend = pixels.extend
+
+            # conversion directe
+            append_row_extend(row)
 
         return pixels
 
@@ -76,19 +79,24 @@ class PngType_INDEXED(BaseImageDecoder):
     # PALETTE
     # =========================================================
     @staticmethod
-    def _get_palette(data: bytes) -> Palette:
+    def _build_palette(data: bytes) -> Palette:
 
         if len(data) % 3 != 0:
             raise InvalidImageFormatError("Invalid PLTE chunk")
 
-        return Palette(colors=PngType_INDEXED._get_colors(data))
+        colors = PngType_INDEXED._build_colors(data)
+        return Palette(colors=colors)
 
     # =========================================================
-    # COLOR BUILD
+    # COLORS
     # =========================================================
     @staticmethod
-    def _get_colors(data: bytes) -> List[Color]:
-        colors = [PngType_INDEXED._get_color(data, i) for i in range(0, len(data), 3)]
+    def _build_colors(data: bytes) -> List[Color]:
+
+        colors: List[Color] = []
+
+        for i in range(0, len(data), 3):
+            colors.append(PngType_INDEXED._to_color(data, i))
 
         while len(colors) < 256:
             colors.append(Color(0, 0, 0))
@@ -96,7 +104,7 @@ class PngType_INDEXED(BaseImageDecoder):
         return colors
 
     @staticmethod
-    def _get_color(data: bytes, i: int) -> Color:
+    def _to_color(data: bytes, i: int) -> Color:
         return Color(
             r=data[i],
             g=data[i + 1],
