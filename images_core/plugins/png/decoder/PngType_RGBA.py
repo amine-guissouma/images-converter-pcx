@@ -11,6 +11,8 @@ from images_core.exception.image_exception import (
     TooManyColorsError,
 )
 from images_core.plugins.png.png_Enum.pngChannels import PngChannels
+from images_core.plugins.png.png_Enum.pngInterlaceMethod import PngInterlaceMethod
+from images_core.plugins.png.png_adam7 import ADAM7
 from images_core.plugins.png.png_encoding_enum import PngEncoding
 from images_core.plugins.png.png_filter_applier import PngFilter
 from images_core.plugins.png.png_palette_builder import PaletteBuilder
@@ -40,26 +42,34 @@ class PngType_RGBA(BaseImageDecoder):
         width, height = PngHeaderParser.parse(data, expected_encoding=encoding)
 
         interlace = PngHeaderParser.get_interlace(data)
-
         idat = PngChunkParser.extract_idat(data)
         raw = zlib.decompress(idat)
         channels = PngChannels.TRUECOLOR_ALPHA.value
 
-        pixel_keys = PngType_RGBA._get_pixel_keys(channels, height, interlace, raw, width)
+        pixel_keys = PngType_RGBA._get_pixel_keys(
+            channels=channels,width=width, height=height, raw=raw, interlace=interlace)
 
         palette_map = PaletteMapBuilder.build(pixel_keys=pixel_keys,encoding=encoding,force=force)
 
         pixels = PixelBuilder.build(pixel_keys=pixel_keys, palette_map=palette_map, force=force)
         palette =  PaletteBuilder.build(palette_map=palette_map, to_color=PngType_RGBA.to_color)
         return width, height, pixels, palette
-
+    # =========================================================
+    # PIXEL KEYS
+    # =========================================================
     @staticmethod
-    def _get_pixel_keys(channels: int, height: int, interlace: int, raw: bytes, width: int) -> list[int]:
-        if interlace == 0:  # NON-INTERLACED
-            pixel_keys = list(PngType_RGBA._scanlines_generator(raw, width, height, channels))
-        else:  # ADAM7 INTERLACED
-            pixel_keys = list(PngType_RGBA._decode_adam7_generator(raw, width, height, channels))
-        return pixel_keys
+    def _get_pixel_keys(width: int,height: int,raw: bytes,interlace: int
+        ,channels: int,) -> list[int]:
+
+        if interlace == PngInterlaceMethod.NONE:
+            return list(PngType_RGBA._scanlines_generator(
+                raw=raw,width=width,height=height, channels=channels))
+
+        if interlace == PngInterlaceMethod.ADAM7:
+            return list(PngType_RGBA._decode_adam7_generator(
+                raw=raw,width=width,height=height, channels=channels))
+
+        raise InvalidImageFormatError(f"Unknown interlace mode: {interlace}")
 
     # =========================================================
     #  SCANLINES (GENERATOR) NON-INTERLACED
@@ -67,14 +77,14 @@ class PngType_RGBA(BaseImageDecoder):
     @staticmethod
     def _scanlines_generator(raw: bytes, width: int, height: int, channels: int) -> Generator[int, None, None]:
 
-        stride = width * channels
-
-        if len(raw) < height * (1 + stride):
+        # todo diff RGB
+        scanline_bytes = width * channels
+        if len(raw) < height * (1 + scanline_bytes):
             raise InvalidImageFormatError("Corrupted scanline data")
 
         mv = memoryview(raw)
 
-        prev = bytearray(stride)
+        prev = bytearray(scanline_bytes)
         i = 0
 
         for _ in range(height):
@@ -82,29 +92,17 @@ class PngType_RGBA(BaseImageDecoder):
             filter_type = mv[i]
             i += 1
 
-            row = mv[i:i + stride]
-            i += stride
+            row = mv[i:i + scanline_bytes]
+            i += scanline_bytes
 
             out = PngFilter.apply( filter_type, prev, row, width,channels )
 
             prev = out
 
-            for p in range(0, stride, channels):
+            for p in range(0, scanline_bytes, channels):
                 r, g, b, a = PngType_RGBA._read_pixel(out, p)
                 yield PngType_RGBA._blend(r, g, b, a)
 
-    # =========================================================
-    # ADAM7 GENERATOR
-    # =========================================================
-    ADAM7 = [
-        (0, 0, 8, 8),
-        (4, 0, 8, 8),
-        (0, 4, 4, 8),
-        (2, 0, 4, 4),
-        (0, 2, 2, 4),
-        (1, 0, 2, 2),
-        (0, 1, 1, 2),
-    ]
 
     @staticmethod
     def _decode_adam7_generator( raw: bytes, width: int, height: int ,channels: int) -> Generator[int, None, None]:
@@ -118,7 +116,7 @@ class PngType_RGBA(BaseImageDecoder):
         # -------------------------
         # RECONSTRUCTION
         # -------------------------
-        for start_x, start_y, step_x, step_y in PngType_RGBA.ADAM7:
+        for start_x, start_y, step_x, step_y in ADAM7:
 
             pass_width = (width - start_x + step_x - 1) // step_x
             pass_height = (height - start_y + step_y - 1) // step_y
@@ -126,8 +124,8 @@ class PngType_RGBA(BaseImageDecoder):
             if pass_width <= 0 or pass_height <= 0:
                 continue
 
-            stride = pass_width * channels
-            prev = bytearray(stride)
+            scanline_bytes = pass_width * channels
+            prev = bytearray(scanline_bytes)
 
             for row in range(pass_height):
 
@@ -137,11 +135,11 @@ class PngType_RGBA(BaseImageDecoder):
                 filter_type = mv[i]
                 i += 1
 
-                if i + stride > total_len:
+                if i + scanline_bytes > total_len:
                     raise InvalidImageFormatError("Corrupted Adam7 data")
 
-                scan = mv[i:i + stride]
-                i += stride
+                scan = mv[i:i + scanline_bytes]
+                i += scanline_bytes
 
                 out = PngFilter.apply( filter_type, prev, scan, pass_width,channels )
 

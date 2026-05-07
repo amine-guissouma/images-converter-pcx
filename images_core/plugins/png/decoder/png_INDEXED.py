@@ -1,12 +1,16 @@
 import zlib
-from typing import List
+from typing import Generator
+from array import array
 
 from images_core.core.detection.image_format_enum import ImageFormat
 from images_core.core.interface.base_Image_decoder import BaseImageDecoder
-from images_core.domain.image import PCXImage, Color, Palette
+from images_core.domain.image import PCXImage, Color
 from images_core.exception.image_exception import InvalidImageFormatError
+
 from images_core.plugins.png.parsing.chunk_parser import PngChunkParser
 from images_core.plugins.png.parsing.pngHeaderParser import PngHeaderParser
+from images_core.plugins.png.png_Enum.pngInterlaceMethod import PngInterlaceMethod
+from images_core.plugins.png.png_adam7 import ADAM7
 from images_core.plugins.png.png_encoding_enum import PngEncoding
 from images_core.plugins.png.png_palette_builder import PaletteBuilder
 from images_core.plugins.png.png_palette_map_builder import PaletteMapBuilder
@@ -15,6 +19,7 @@ from images_core.registry.decorators import register_decoder
 
 @register_decoder(ImageFormat.PNG, PngEncoding.INDEXED)
 class PngType_INDEXED(BaseImageDecoder):
+
 
     # =========================================================
     # PUBLIC API
@@ -31,36 +36,52 @@ class PngType_INDEXED(BaseImageDecoder):
     def _decode(data: bytes, force: bool):
 
         encoding = PngEncoding.INDEXED
-        width, height = PngHeaderParser.parse(data=data, expected_encoding=encoding)
 
+        width, height = PngHeaderParser.parse(data, expected_encoding=encoding)
+
+        interlace = PngHeaderParser.get_interlace(data)
         idat = PngChunkParser.extract_idat(data=data)
+
         raw = zlib.decompress(idat)
-
-        pixels = PngType_INDEXED._get_pixel_keys(height, raw, width)
-
         plte = PngChunkParser.extract_plte(data=data)
+
+        pixels = PngType_INDEXED._get_pixel_keys(
+            width=width,height=height,raw=raw,interlace=interlace)
 
         palette_map = PaletteMapBuilder.build_with_plte(plte=plte)
 
-        palette =  PaletteBuilder.build(palette_map=palette_map, to_color=PngType_INDEXED._to_color_palette)
+
+        palette = PaletteBuilder.build(palette_map=palette_map,to_color=PngType_INDEXED._to_color_palette)
 
         return width, height, pixels, palette
 
+    # =========================================================
+    # PIXEL KEYS
+    # =========================================================
     @staticmethod
-    def _get_pixel_keys(height: int, raw: bytes, width: int) -> list[int]:
-        return PngType_INDEXED._decode_scanlines(raw=raw, width=width, height=height)
+    def _get_pixel_keys(width: int,height: int,raw: bytes,interlace: int
+    ) -> list[int]:
+
+        if interlace == PngInterlaceMethod.NONE:
+            return list( PngType_INDEXED._scanlines_generator(raw=raw,width=width,height=height))
+
+        if  interlace == PngInterlaceMethod.ADAM7:
+            return list(PngType_INDEXED._decode_adam7_generator(raw=raw,width=width,height=height))
+
+        raise InvalidImageFormatError(f"Unknown interlace mode: {interlace}")
 
     # =========================================================
-    # SCANLINES
+    # NON INTERLACED
     # =========================================================
     @staticmethod
-    def _decode_scanlines(raw: bytes, width: int, height: int) -> List[int]:
+    def _scanlines_generator(
+        raw: bytes,
+        width: int,
+        height: int
+    ) -> Generator[int, None, None]:
 
         mv = memoryview(raw)
-        pixels: List[int] = []
-
         i = 0
-        append = pixels.append
 
         for _ in range(height):
 
@@ -69,20 +90,78 @@ class PngType_INDEXED(BaseImageDecoder):
 
             if filter_type != 0:
                 raise InvalidImageFormatError(
-                    f"Unsupported PNG filter {filter_type} for INDEXED"
+                    "Unsupported filter for INDEXED"
                 )
 
             row = mv[i:i + width]
             i += width
 
-            append_row = append
-            append_row_extend = pixels.extend
+            for idx in row:
+                yield idx
 
-            # conversion directe
-            append_row_extend(row)
+    # =========================================================
+    # ADAM7 INTERLACED
+    # =========================================================
+    @staticmethod
+    def _decode_adam7_generator(
+        raw: bytes,
+        width: int,
+        height: int
+    ) -> Generator[int, None, None]:
 
-        return pixels
+        final = array('B', [0]) * (width * height)
 
+        mv = memoryview(raw)
+        i = 0
+        total_len = len(raw)
+
+        for start_x, start_y, step_x, step_y in ADAM7:
+
+            pass_width = (width - start_x + step_x - 1) // step_x
+            pass_height = (height - start_y + step_y - 1) // step_y
+
+            if pass_width <= 0 or pass_height <= 0:
+                continue
+
+            prev = bytearray(pass_width)
+
+            for row in range(pass_height):
+
+                if i >= total_len:
+                    raise InvalidImageFormatError("Corrupted Adam7 data")
+
+                filter_type = mv[i]
+                i += 1
+
+                scan = mv[i:i + pass_width]
+                i += pass_width
+
+                # indexed => filter always 0 normalement
+                if filter_type != 0:
+                    raise InvalidImageFormatError(
+                        "Unsupported filter in Adam7 INDEXED"
+                    )
+
+                out = scan
+
+                p = 0
+
+                for col in range(pass_width):
+
+                    x = start_x + col * step_x
+                    y = start_y + row * step_y
+
+                    if x < width and y < height:
+                        final[y * width + x] = out[p]
+
+                    p += 1
+
+        for px in final:
+            yield px
+
+    # =========================================================
+    # COLOR CONVERSION
+    # =========================================================
     @staticmethod
     def _to_color_palette(data: int) -> Color:
         idx = (data >> 8) & 0xFF

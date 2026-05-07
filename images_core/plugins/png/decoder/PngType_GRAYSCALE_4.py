@@ -1,18 +1,24 @@
-from typing import Tuple, List
+from typing import Generator
+from array import array
 import zlib
+
 
 from images_core.core.detection.image_format_enum import ImageFormat
 from images_core.core.interface.base_Image_decoder import BaseImageDecoder
-from images_core.domain.image import PCXImage, Palette, Color
-from images_core.exception.image_exception import TooManyColorsError
+from images_core.domain.image import PCXImage, Color
+from images_core.exception.image_exception import InvalidImageFormatError
+
 from images_core.plugins.png.parsing.chunk_parser import PngChunkParser
 from images_core.plugins.png.parsing.pngHeaderParser import PngHeaderParser
 from images_core.plugins.png.png_Enum.pngChannels import PngChannels
+from images_core.plugins.png.png_Enum.pngInterlaceMethod import PngInterlaceMethod
+from images_core.plugins.png.png_adam7 import ADAM7
 from images_core.plugins.png.png_encoding_enum import PngEncoding
 from images_core.plugins.png.png_filter_applier import PngFilter
 from images_core.plugins.png.png_palette_builder import PaletteBuilder
 from images_core.plugins.png.png_palette_map_builder import PaletteMapBuilder
 from images_core.plugins.png.png_pixel_builder import PixelBuilder
+
 from images_core.registry.decorators import register_decoder
 
 
@@ -33,55 +39,69 @@ class PngType_Grayscale4(BaseImageDecoder):
     @staticmethod
     def _decode(data: bytes, force: bool):
 
-        encoding = PngEncoding.GRAYSCALE_4
-        width, height = PngHeaderParser.parse(data=data,expected_encoding=encoding)
 
+        encoding = PngEncoding.GRAYSCALE_4
+
+        width, height = PngHeaderParser.parse(data, expected_encoding=encoding)
+
+        interlace = PngHeaderParser.get_interlace(data)
         idat = PngChunkParser.extract_idat(data=data)
+        channels = PngChannels.GRAYSCALE.value
         raw = zlib.decompress(idat)
 
-        pixel_keys = PngType_Grayscale4._get_pixel_keys(height, raw, width)
+        pixel_keys = PngType_Grayscale4._get_pixel_keys(
+            channels=channels,width=width, height=height, raw=raw, interlace=interlace)
 
         palette_map = PaletteMapBuilder.build(pixel_keys=pixel_keys,encoding=encoding,force=force)
 
         pixels = PixelBuilder.build(pixel_keys=pixel_keys, palette_map=palette_map, force=force)
-
-        palette =  PaletteBuilder.build(palette_map=palette_map, to_color=PngType_Grayscale4.to_color)
+        palette = PaletteBuilder.build(palette_map=palette_map,to_color=PngType_Grayscale4.to_color)
 
         return width, height, pixels, palette
 
-    @staticmethod
-    def _get_pixel_keys( height: int, raw: bytes, width: int) -> list[int]:
-        return PngType_Grayscale4._decode_scanlines(raw=raw, width=width, height=height)
-
     # =========================================================
-    # SCANLINES (extract only)
+    # PIXEL KEYS
     # =========================================================
     @staticmethod
-    def _decode_scanlines(raw: bytes,width: int,height: int) -> List[int]:
+    def _get_pixel_keys(width: int,height: int,raw: bytes,interlace: int
+        ,channels: int,) -> list[int]:
 
-        channels = PngChannels.GRAYSCALE.value
+        if interlace == PngInterlaceMethod.NONE:
+            return list( PngType_Grayscale4._scanlines_generator(
+                raw=raw,width=width,height=height, channels=channels))
+
+        if  interlace == PngInterlaceMethod.ADAM7:
+            return list(PngType_Grayscale4._decode_adam7_generator(
+                raw=raw,width=width,height=height, channels=channels))
+
+        raise InvalidImageFormatError(f"Unknown interlace mode: {interlace}")
+
+    # =========================================================
+    # NON INTERLACED
+    # =========================================================
+    @staticmethod
+    def _scanlines_generator(raw: bytes, width: int, height: int, channels: int) -> Generator[int, None, None]:
+
+        # todo diff RGB
         pixels_per_byte = 2
-
-        row_bytes = (width * channels + pixels_per_byte - 1) // pixels_per_byte
+        scanline_bytes = ((width * channels + pixels_per_byte - 1)// pixels_per_byte)
+        if len(raw) < height * (1 + scanline_bytes):
+            raise InvalidImageFormatError("Corrupted scanline data")
 
         mv = memoryview(raw)
 
-        pixel_keys: List[int] = []
-
-        prev = bytearray(row_bytes)
+        prev = bytearray(scanline_bytes)
         i = 0
-
-        append = pixel_keys.append
 
         for _ in range(height):
 
             filter_type = mv[i]
             i += 1
 
-            row = mv[i:i + row_bytes]
-            i += row_bytes
+            row = mv[i:i + scanline_bytes]
+            i += scanline_bytes
 
-            out = PngFilter.apply(filter_type,prev,row,row_bytes,channels)
+            out = PngFilter.apply( filter_type, prev, row, scanline_bytes, channels)
 
             prev = out
 
@@ -89,22 +109,99 @@ class PngType_Grayscale4(BaseImageDecoder):
 
             for byte in out:
 
-                for value in ((byte >> 4) & 0x0F, byte & 0x0F):
+                high = (byte >> 4) & 0x0F
+                low = byte & 0x0F
 
-                    if pixel_index >= width:
-                        break
-
-                    append(value)
+                if pixel_index < width:
+                    yield high
                     pixel_index += 1
 
-        return pixel_keys
+                if pixel_index < width:
+                    yield low
+                    pixel_index += 1
+
+    # =========================================================
+    # ADAM7 INTERLACED
+    # =========================================================
+    @staticmethod
+    def _decode_adam7_generator( raw: bytes, width: int, height: int ,channels: int) -> Generator[int, None, None]:
+
+        pixels_per_byte = 2
+        final = array('B', [0]) * (width * height)
+
+        mv = memoryview(raw)
+        i = 0
+        total_len = len(raw)
+
+        # -----------------------------------------------------
+        # PASSES ADAM7 RECONSTRUCTION
+        # -----------------------------------------------------
+        for start_x, start_y, step_x, step_y in ADAM7:
+
+            pass_width = (width - start_x + step_x - 1) // step_x
+            pass_height = (height - start_y + step_y - 1) // step_y
+
+            if pass_width <= 0 or pass_height <= 0:
+                continue
+            scanline_bytes = (pass_width * channels + pixels_per_byte - 1) // pixels_per_byte
+
+            prev = bytearray(scanline_bytes)
+
+            # -------------------------------------------------
+            # ROWS
+            # -------------------------------------------------
+            for row in range(pass_height):
+
+                if i >= total_len:
+                    raise InvalidImageFormatError("Corrupted Adam7 data")
+
+                filter_type = mv[i]
+                i += 1
+
+                if i + scanline_bytes > total_len:
+                    raise InvalidImageFormatError("Corrupted Adam7 data")
+
+                scan = mv[i:i + scanline_bytes]
+                i += scanline_bytes
+
+                out = PngFilter.apply(filter_type,prev,scan,scanline_bytes,channels)
+
+                prev = out
+
+                pixel_index = 0
+
+                # ---------------------------------------------
+                # UNPACK 4-BIT PIXELS
+                # ---------------------------------------------
+                for byte in out:
+
+                    for gray in ((byte >> 4) & 0x0F,byte & 0x0F):
+
+                        if pixel_index >= pass_width:
+                            break
+
+                        x = start_x + pixel_index * step_x
+                        y = start_y + row * step_y
+
+                        if x < width and y < height:
+                            final[y * width + x] = gray
+
+                        pixel_index += 1
+
+        # -----------------------------------------------------
+        # FINAL ORDER
+        # -----------------------------------------------------
+        for px in final:
+            yield px
 
     # =========================================================
     # COLOR CONVERSION
     # =========================================================
     @staticmethod
     def to_color(data: int) -> Color:
+
         gray = int((data / 15) * 255)
+
         return Color(
             r=gray,
             g=gray,

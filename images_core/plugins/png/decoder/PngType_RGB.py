@@ -1,14 +1,17 @@
 from typing import Generator, List, Dict
 import zlib
 
-from images_core.plugins.png.parsing.chunk_parser import PngChunkParser
-from images_core.plugins.png.parsing.pngHeaderParser import PngHeaderParser
+
 from images_core.core.detection.image_format_enum import ImageFormat
 from images_core.core.interface.base_Image_decoder import BaseImageDecoder
 from images_core.domain.image import PCXImage, Color
 from images_core.exception.image_exception import InvalidImageFormatError
 
+from images_core.plugins.png.parsing.chunk_parser import PngChunkParser
+from images_core.plugins.png.parsing.pngHeaderParser import PngHeaderParser
 from images_core.plugins.png.png_Enum.pngChannels import PngChannels
+from images_core.plugins.png.png_Enum.pngInterlaceMethod import PngInterlaceMethod
+from images_core.plugins.png.png_adam7 import ADAM7
 from images_core.plugins.png.png_encoding_enum import PngEncoding
 from images_core.plugins.png.png_filter_applier import PngFilter
 from images_core.plugins.png.png_palette_builder import PaletteBuilder
@@ -39,26 +42,35 @@ class PngType_RGB(BaseImageDecoder):
 
         width, height = PngHeaderParser.parse(data, expected_encoding=encoding)
 
-        idat = PngChunkParser.extract_idat(data)
-        raw = zlib.decompress(idat)
-        channels = PngChannels.TRUECOLOR.value
-
         interlace = PngHeaderParser.get_interlace(data)
-        pixel_keys = PngType_RGB._get_pixel_keys(channels, height, interlace, raw, width)
+        idat = PngChunkParser.extract_idat(data)
+        channels = PngChannels.TRUECOLOR.value
+        raw = zlib.decompress(idat)
+
+        pixel_keys = PngType_RGB._get_pixel_keys(
+            channels=channels,width=width, height=height, raw=raw, interlace=interlace)
 
         palette_map = PaletteMapBuilder.build(pixel_keys=pixel_keys,encoding=encoding,force=force)
+
         pixels = PixelBuilder.build(pixel_keys=pixel_keys, palette_map=palette_map, force=force)
         palette =  PaletteBuilder.build(palette_map=palette_map, to_color=PngType_RGB.to_color)
-
         return width, height, pixels, palette
-
+    # =========================================================
+    # PIXEL KEYS
+    # =========================================================
     @staticmethod
-    def _get_pixel_keys(channels: int, height: int, interlace: int, raw: bytes, width: int) -> list[int]:
-        if interlace == 0:  # NON-INTERLACED
-            pixel_keys = list(PngType_RGB._scanlines_generator(raw, width, height, channels))
-        else:  # ADAM7 INTERLACED
-            pixel_keys = list(PngType_RGB._decode_adam7_generator(raw, width, height, channels))
-        return pixel_keys
+    def _get_pixel_keys(width: int,height: int,raw: bytes,interlace: int
+        ,channels: int,) -> list[int]:
+
+        if interlace == PngInterlaceMethod.NONE:
+            return  list(PngType_RGB._scanlines_generator(
+                raw=raw,width=width,height=height, channels=channels))
+
+        if interlace == PngInterlaceMethod.ADAM7:
+            return list(PngType_RGB._decode_adam7_generator(
+                raw=raw,width=width,height=height, channels=channels))
+
+        raise InvalidImageFormatError(f"Unknown interlace mode: {interlace}")
 
     # =========================================================
     # SCANLINES (GENERATOR)
@@ -66,14 +78,14 @@ class PngType_RGB(BaseImageDecoder):
     @staticmethod
     def _scanlines_generator(raw: bytes, width: int, height: int, channels: int) -> Generator[int, None, None]:
 
-        stride = width * channels
-
-        if len(raw) < height * (1 + stride):
+        # todo diff RGB
+        scanline_bytes = width * channels
+        if len(raw) < height * (1 + scanline_bytes):
             raise InvalidImageFormatError("Corrupted scanline data")
 
         mv = memoryview(raw)
 
-        prev = bytearray(stride)
+        prev = bytearray(scanline_bytes)
         i = 0
 
         for _ in range(height):
@@ -81,53 +93,51 @@ class PngType_RGB(BaseImageDecoder):
             filter_type = mv[i]
             i += 1
 
-            row = mv[i:i + stride]
-            i += stride
+            row = mv[i:i + scanline_bytes]
+            i += scanline_bytes
 
-            out = PngFilter.apply( filter_type, prev, row, width,channels )
+            out = PngFilter.apply(filter_type, prev, row, width,channels)
 
             prev = out
 
-            for p in range(0, stride, channels):
-                r, g, b = PngType_RGB.read_pixel(out, p)
-                yield (r << 16) | (g << 8) | b
+            for p in range(0, scanline_bytes, channels):
 
+                # todo diff RGB
+                r, g, b = PngType_RGB.read_pixel(out, p)
+                value = (r << 16) | (g << 8) | b
+
+                yield value
     # =========================================================
     # ADAM7 GENERATOR
     # =========================================================
-    ADAM7 = [
-        (0, 0, 8, 8),
-        (4, 0, 8, 8),
-        (0, 4, 4, 8),
-        (2, 0, 4, 4),
-        (0, 2, 2, 4),
-        (1, 0, 2, 2),
-        (0, 1, 1, 2),
-    ]
-
     @staticmethod
     def _decode_adam7_generator( raw: bytes, width: int, height: int ,channels: int) -> Generator[int, None, None]:
 
+        # todo diff RGB
         final = [0] * (width * height)
 
         mv = memoryview(raw)
         i = 0
         total_len = len(raw)
 
-        # -------------------------
-        # RECONSTRUCTION
-        # -------------------------
-        for start_x, start_y, step_x, step_y in PngType_RGB.ADAM7:
+        # -----------------------------------------------------
+        # PASSES ADAM7 RECONSTRUCTION
+        # -----------------------------------------------------
+        for start_x, start_y, step_x, step_y in ADAM7:
 
             pass_width = (width - start_x + step_x - 1) // step_x
             pass_height = (height - start_y + step_y - 1) // step_y
 
             if pass_width <= 0 or pass_height <= 0:
                 continue
+            # todo diff RGB
+            scanline_bytes = pass_width * channels
 
-            stride = pass_width * channels
-            prev = bytearray(stride)
+            prev = bytearray(scanline_bytes)
 
+            # -------------------------------------------------
+            # ROWS
+            # -------------------------------------------------
             for row in range(pass_height):
 
                 if i >= total_len:
@@ -136,33 +146,44 @@ class PngType_RGB(BaseImageDecoder):
                 filter_type = mv[i]
                 i += 1
 
-                if i + stride > total_len:
+                if i + scanline_bytes > total_len:
                     raise InvalidImageFormatError("Corrupted Adam7 data")
 
-                scan = mv[i:i + stride]
-                i += stride
+                scan = mv[i:i + scanline_bytes]
+                i += scanline_bytes
 
-                out = PngFilter.apply( filter_type, prev, scan, pass_width,channels )
+                out = PngFilter.apply(filter_type,prev,scan,pass_width,channels)
+
                 prev = out
 
                 p = 0
-
+                # ---------------------------------------------
+                # PIXELS
+                # ---------------------------------------------
                 for col in range(pass_width):
 
                     x = start_x + col * step_x
                     y = start_y + row * step_y
-                    r, g, b = PngType_RGB.read_pixel(out, p)
                     if x < width and y < height:
-                        final[y * width + x] = (r << 16) | (g << 8) | b
+
+                        # todo diff RGB
+                        r, g, b = PngType_RGB.read_pixel(out, p)
+                        value = (r << 16) | (g << 8) | b
+
+                        final[y * width + x] = value
+
                     p += channels
 
 
-        # -------------------------
+        # -----------------------------------------------------
         # YIELD FINAL ORDER
-        # -------------------------
+        # -----------------------------------------------------
         for px in final:
             yield px
 
+    # =========================================================
+    # READ PIXEL
+    # =========================================================
     @staticmethod
     def read_pixel(out: bytearray, p: int) -> tuple[int, int, int]:
         r = out[p]
