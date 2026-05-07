@@ -38,7 +38,7 @@ class PngEncoding_old(Enum):
     # todo a redeifir a une autre place
     # modes d'encodage ou extensions.
     # Advanced PNG features
-    INTERLACED =        "PNG type INTERLACED (Adam7)"
+    INTERLACED =        "PNG type INTERLACED (Adam7)"#todo ok
     # même nombre de couleurs que le type de base (RGB, RGBA, etc.),
     # mais encodage progressif (pas un type couleur)
 

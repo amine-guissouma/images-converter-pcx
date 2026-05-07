@@ -8,11 +8,8 @@ from images_core.plugins.png.png_encoding_enum import PngEncoding
 from images_core.plugins.png.png_Enum.pngBitDepth import PngBitDepth
 from images_core.plugins.png.png_Enum.pngColorType import PngColorType
 from images_core.plugins.png.png_Enum.pngChunkType import PngChunkType
-
 from images_core.plugins.png.layout.png_layout import PngOffset
-
 from images_core.plugins.png.validation.pngvalidator import PngValidator
-
 
 
 class PngHeaderParser:
@@ -25,6 +22,7 @@ class PngHeaderParser:
         PngValidator.verify_file(data)
 
         ihdr = PngHeaderParser._read_ihdr(data)
+
         width, height, bit_depth, color_type = PngHeaderParser._decode_ihdr(ihdr)
 
         PngHeaderParser._validate_encoding(
@@ -37,36 +35,65 @@ class PngHeaderParser:
         return width, height
 
     # =========================================================
+    # NEW: INTERLACE ACCESSOR
+    # =========================================================
+    @staticmethod
+    def get_interlace(data: bytes) -> int:
+        """
+        Returns:
+            0 -> no interlace
+            1 -> Adam7
+        """
+        ihdr = PngHeaderParser._read_ihdr(data)
+        *_, interlace = PngHeaderParser._decode_ihdr_full(ihdr)
+        return interlace
+
+    # =========================================================
     # IHDR
     # =========================================================
     @staticmethod
     def _read_ihdr(data: bytes) -> bytes:
-        length = struct.unpack(">I",data[PngOffset.SIGNATURE_SIZE:PngOffset.SIGNATURE_SIZE + 4])[0]
+        length = struct.unpack(
+            ">I",
+            data[PngOffset.SIGNATURE_SIZE:PngOffset.SIGNATURE_SIZE + 4]
+        )[0]
+
         start = PngOffset.SIGNATURE_SIZE + 8
         return data[start:start + length]
 
     @staticmethod
     def _decode_ihdr(ihdr: bytes) -> Tuple[int, int, int, int]:
-        width, height, bit_depth, color_type, *_ = struct.unpack(">IIBBBBB", ihdr)
+        width, height, bit_depth, color_type, *_ = struct.unpack(
+            ">IIBBBBB",
+            ihdr
+        )
         return width, height, bit_depth, color_type
+
+    @staticmethod
+    def _decode_ihdr_full(ihdr: bytes) -> Tuple[int, int, int, int, int]:
+        """
+        Full IHDR decode including interlace.
+        """
+
+        if len(ihdr) != 13:
+            raise InvalidImageFormatError(f"IHDR must be 13 bytes, got {len(ihdr)}")
+
+        width, height, bit_depth, color_type, compression, filter_, interlace = struct.unpack(
+            ">IIBBBBB",
+            ihdr
+        )
+
+        return width, height, bit_depth, color_type, interlace
 
     # =========================================================
     # ENCODING VALIDATION
     # =========================================================
     @staticmethod
-    def _validate_encoding(
-        data: bytes,
-        bit_depth: int,
-        color_type: int,
-        expected_encoding: PngEncoding
-    ) -> None:
+    def _validate_encoding(data: bytes,bit_depth: int,color_type: int,expected_encoding: PngEncoding) -> None:
 
         has_plte = None
         has_trns = None
 
-        # =========================================================
-        # Only scan chunks if indexed is involved
-        # =========================================================
         if expected_encoding in (PngEncoding.INDEXED, PngEncoding.INDEXED_ALPHA):
             chunks = PngChunkParser.extract_types(data)
             has_plte = PngChunkType.PLTE.value in chunks

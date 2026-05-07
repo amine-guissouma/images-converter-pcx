@@ -10,6 +10,9 @@ from images_core.plugins.png.parsing.pngHeaderParser import PngHeaderParser
 from images_core.plugins.png.png_Enum.pngChannels import PngChannels
 from images_core.plugins.png.png_encoding_enum import PngEncoding
 from images_core.plugins.png.png_filter_applier import PngFilter
+from images_core.plugins.png.png_palette_builder import PaletteBuilder
+from images_core.plugins.png.png_palette_map_builder import PaletteMapBuilder
+from images_core.plugins.png.png_pixel_builder import PixelBuilder
 from images_core.registry.decorators import register_decoder
 
 
@@ -29,29 +32,25 @@ class PngType_Grayscale2(BaseImageDecoder):
     # =========================================================
     @staticmethod
     def _decode(data: bytes, force: bool):
-        width, height = PngHeaderParser.parse(
-            data,
-            expected_encoding=PngEncoding.GRAYSCALE_2
-        )
+        encoding = PngEncoding.GRAYSCALE_2
+        width, height = PngHeaderParser.parse(data=data,expected_encoding=encoding)
 
-        idat = PngChunkParser.extract_idat(data)
+        idat = PngChunkParser.extract_idat(data=data)
         raw = zlib.decompress(idat)
 
-        pixel_keys = PngType_Grayscale2._decode_scanlines(
-            raw, width, height
-        )
+        pixel_keys = PngType_Grayscale2._get_pixel_keys(height, raw, width)
 
-        palette_map = PngType_Grayscale2._build_palette_map(
-            pixel_keys, 4, force
-        )
+        palette_map = PaletteMapBuilder.build(pixel_keys=pixel_keys,encoding=encoding,force=force)
 
-        pixels = PngType_Grayscale2._build_pixels(
-            pixel_keys, palette_map, force
-        )
+        pixels = PixelBuilder.build(pixel_keys=pixel_keys, palette_map=palette_map, force=force)
 
-        palette = PngType_Grayscale2._build_palette(palette_map)
+        palette =  PaletteBuilder.build(palette_map=palette_map, to_color=PngType_Grayscale2.to_color)
 
         return width, height, pixels, palette
+
+    @staticmethod
+    def _get_pixel_keys(height: int, raw: bytes, width: int) -> list[int]:
+        return PngType_Grayscale2._decode_scanlines(raw=raw, width=width, height=height)
 
     # =========================================================
     # SCANLINES (extract only)
@@ -84,13 +83,7 @@ class PngType_Grayscale2(BaseImageDecoder):
             row = mv[i:i + row_bytes]
             i += row_bytes
 
-            out = PngFilter.apply(
-                filter_type,
-                prev,
-                row,
-                row_bytes,
-                PngChannels.GRAYSCALE
-            )
+            out = PngFilter.apply( filter_type, prev, row, row_bytes, channels)
 
             prev = out
 
@@ -164,24 +157,12 @@ class PngType_Grayscale2(BaseImageDecoder):
 
         return pixels
 
-    # =========================================================
-    # PALETTE
-    # =========================================================
-    @staticmethod
-    def _build_palette(palette_map: dict[int, int]) -> Palette:
-
-        colors: List[Color] = [None] * len(palette_map)
-
-        for key, index in palette_map.items():
-            colors[index] = PngType_Grayscale2._get_color(key)
-
-        return Palette(colors=colors)
 
     # =========================================================
     # COLOR CONVERSION
     # =========================================================
     @staticmethod
-    def _get_color(data: int) -> Color:
+    def to_color(data: int) -> Color:
 
         gray = int((data / 3) * 255)
 

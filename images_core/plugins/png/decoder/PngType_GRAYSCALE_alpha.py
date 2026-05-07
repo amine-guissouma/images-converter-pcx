@@ -13,6 +13,9 @@ from images_core.exception.image_exception import (
 from images_core.plugins.png.png_Enum.pngChannels import PngChannels
 from images_core.plugins.png.png_encoding_enum import PngEncoding
 from images_core.plugins.png.png_filter_applier import PngFilter
+from images_core.plugins.png.png_palette_builder import PaletteBuilder
+from images_core.plugins.png.png_palette_map_builder import PaletteMapBuilder
+from images_core.plugins.png.png_pixel_builder import PixelBuilder
 from images_core.registry.decorators import register_decoder
 
 
@@ -33,33 +36,25 @@ class PngType_GRAYSCALE_ALPHA(BaseImageDecoder):
     @staticmethod
     def _decode(data: bytes, force: bool):
 
-        width, height = PngHeaderParser.parse(
-            data,
-            expected_encoding=PngEncoding.GRAYSCALE_ALPHA
-        )
+        encoding = PngEncoding.GRAYSCALE_ALPHA
+        width, height = PngHeaderParser.parse(data, expected_encoding=encoding)
 
         idat = PngChunkParser.extract_idat(data)
         raw = zlib.decompress(idat)
 
-        palette_map: Dict[int, int] = {}
-        pixels: List[int] = []
-        idx = 0
+        pixel_keys = PngType_GRAYSCALE_ALPHA._get_pixel_keys(height, raw, width)
 
-        for key in PngType_GRAYSCALE_ALPHA._scanlines_generator(raw, width, height):
+        palette_map = PaletteMapBuilder.build(pixel_keys=pixel_keys,encoding=encoding,force=force)
 
-            if key not in palette_map:
-                if idx >= 256:
-                    if not force:
-                        raise TooManyColorsError(idx, "GRAYSCALE_ALPHA")
-                    continue
-                palette_map[key] = idx
-                idx += 1
+        pixels = PixelBuilder.build(pixel_keys=pixel_keys, palette_map=palette_map, force=force)
 
-            pixels.append(palette_map[key])
-
-        palette = PngType_GRAYSCALE_ALPHA._build_palette(palette_map)
+        palette = PaletteBuilder.build(palette_map=palette_map, to_color=PngType_GRAYSCALE_ALPHA.to_color)
 
         return width, height, pixels, palette
+
+    @staticmethod
+    def _get_pixel_keys(height: int, raw: bytes, width: int) -> list[int]:
+        return list(PngType_GRAYSCALE_ALPHA._scanlines_generator(raw, width, height))
 
     # =========================================================
     # SCANLINES
@@ -90,41 +85,24 @@ class PngType_GRAYSCALE_ALPHA(BaseImageDecoder):
             row = mv[i:i + stride]
             i += stride
 
-            out = PngFilter.apply(
-                filter_type,
-                prev,
-                row,
-                width,
-                PngChannels.GRAYSCALE_ALPHA
-            )
+            out = PngFilter.apply(filter_type,prev,row,width,channels)
 
             prev = out
 
-            for p in range(0, stride, 2):
-                gray = out[p]
-                alpha = out[p + 1]
+            for p in range(0, stride, channels):
+                alpha, gray = PngType_GRAYSCALE_ALPHA.read_pixel(out, p)
 
                 # pack 16-bit : GG AA
                 yield (gray << 8) | alpha
 
-    # =========================================================
-    # PALETTE
-    # =========================================================
     @staticmethod
-    def _build_palette(palette_map: Dict[int, int]) -> Palette:
+    def read_pixel(out: bytearray, p: int) -> tuple[int, int]:
+        gray = out[p]
+        alpha = out[p + 1]
+        return gray, alpha
 
-        colors: List[Color] = [None] * len(palette_map)
-
-        for key, index in palette_map.items():
-            colors[index] = PngType_GRAYSCALE_ALPHA._get_color(key)
-
-        return Palette(colors=colors)
-
-    # =========================================================
-    # COLOR
-    # =========================================================
     @staticmethod
-    def _get_color(data: int) -> Color:
+    def to_color(data: int) -> Color:
         gray = (data >> 8) & 0xFF
         alpha = data & 0xFF
 

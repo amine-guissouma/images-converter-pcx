@@ -14,7 +14,7 @@ class PngFilter:
         prev: bytearray,
         row: memoryview,
         width: int,
-        channels: PngChannels
+        channels: int # PngChannels
     ) -> bytearray:
         """Applique le filtre PNG sur une ligne de pixels."""
 
@@ -30,32 +30,30 @@ class PngFilter:
         # SUB : pixel = pixel + gauche
         # =========================================================
         if filter_type == PngFilterType.SUB:
-            return PngFilter._sub(row, width, channels.value)
+            return PngFilter._sub(row, width, channels)
 
         # =========================================================
         # UP : pixel = pixel + pixel ligne précédente
         # =========================================================
         if filter_type == PngFilterType.UP:
-            return PngFilter._up(row, prev, width, channels.value)
+            return PngFilter._up(row, prev, width, channels)
 
         # =========================================================
         # AVG : pixel = pixel + moyenne(gauche, haut)
         # =========================================================
         if filter_type == PngFilterType.AVG:
-            return PngFilter._avg(row, prev, width, channels.value)
+            return PngFilter._avg(row, prev, width, channels)
 
         # =========================================================
         # PAETH : prédiction basée sur gauche / haut / haut-gauche
         # =========================================================
         if filter_type == PngFilterType.PAETH:
-            return PngFilter._paeth(row, prev, width, channels.value)
+            return PngFilter._paeth(row, prev, width, channels)
 
         # =========================================================
         # Cas invalide
         # =========================================================
-        raise ImageProcessNotImplementedError(
-            f"Unsupported filter {filter_type}"
-        )
+        raise ImageProcessNotImplementedError( f"Unsupported filter {filter_type}" )
 
     # =========================================================
     # FILTER NONE
