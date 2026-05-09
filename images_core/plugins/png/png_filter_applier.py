@@ -14,7 +14,7 @@ class PngFilter:
         prev: bytearray,
         row: memoryview,
         width: int,
-        channels: int # PngChannels
+        BytesPerPixel: int # PngBytesPerPixel
     ) -> bytearray:
         """Applique le filtre PNG sur une ligne de pixels."""
 
@@ -30,25 +30,25 @@ class PngFilter:
         # SUB : pixel = pixel + gauche
         # =========================================================
         if filter_type == PngFilterType.SUB:
-            return PngFilter._sub(row, width, channels)
+            return PngFilter._sub(row, width, BytesPerPixel)
 
         # =========================================================
         # UP : pixel = pixel + pixel ligne précédente
         # =========================================================
         if filter_type == PngFilterType.UP:
-            return PngFilter._up(row, prev, width, channels)
+            return PngFilter._up(row, prev, width, BytesPerPixel)
 
         # =========================================================
         # AVG : pixel = pixel + moyenne(gauche, haut)
         # =========================================================
         if filter_type == PngFilterType.AVG:
-            return PngFilter._avg(row, prev, width, channels)
+            return PngFilter._avg(row, prev, width, BytesPerPixel)
 
         # =========================================================
         # PAETH : prédiction basée sur gauche / haut / haut-gauche
         # =========================================================
         if filter_type == PngFilterType.PAETH:
-            return PngFilter._paeth(row, prev, width, channels)
+            return PngFilter._paeth(row, prev, width, BytesPerPixel)
 
         # =========================================================
         # Cas invalide

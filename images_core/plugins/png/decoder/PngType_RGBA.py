@@ -1,6 +1,7 @@
 from typing import List, Dict, Generator
 import zlib
 
+from images_core.plugins.png.decoder.png_format import PngFormat
 from images_core.plugins.png.parsing.chunk_parser import PngChunkParser
 from images_core.plugins.png.parsing.pngHeaderParser import PngHeaderParser
 from images_core.core.detection.image_format_enum import ImageFormat
@@ -18,10 +19,11 @@ from images_core.plugins.png.png_filter_applier import PngFilter
 from images_core.plugins.png.png_palette_builder import PaletteBuilder
 from images_core.plugins.png.png_palette_map_builder import PaletteMapBuilder
 from images_core.plugins.png.png_pixel_builder import PixelBuilder
+from images_core.plugins.png.png_scanline import PngScanline
 from images_core.registry.decorators import register_decoder
 
-
-@register_decoder(ImageFormat.PNG, PngEncoding.RGBA)
+FORMAT = PngFormat.RGBA_8
+@register_decoder(ImageFormat.PNG,FORMAT.png_encoding)
 class PngType_RGBA(BaseImageDecoder):
 
     # =========================================================
@@ -38,16 +40,16 @@ class PngType_RGBA(BaseImageDecoder):
     @staticmethod
     def _decode(data: bytes, force: bool):
 
-        encoding = PngEncoding.RGBA
+        encoding = FORMAT.png_encoding
+
         width, height = PngHeaderParser.parse(data, expected_encoding=encoding)
 
         interlace = PngHeaderParser.get_interlace(data)
-        idat = PngChunkParser.extract_idat(data)
+        idat = PngChunkParser.extract_idat(data=data)
         raw = zlib.decompress(idat)
-        channels = PngChannels.TRUECOLOR_ALPHA.value
 
         pixel_keys = PngType_RGBA._get_pixel_keys(
-            channels=channels,width=width, height=height, raw=raw, interlace=interlace)
+            channels=FORMAT.channels.value,width=width, height=height, raw=raw, interlace=interlace)
 
         palette_map = PaletteMapBuilder.build(pixel_keys=pixel_keys,encoding=encoding,force=force)
 
@@ -78,7 +80,7 @@ class PngType_RGBA(BaseImageDecoder):
     def _scanlines_generator(raw: bytes, width: int, height: int, channels: int) -> Generator[int, None, None]:
 
         # todo diff RGB
-        scanline_bytes = width * channels
+        scanline_bytes = PngScanline.calculate(width=width, channels=channels, bit_depth=FORMAT.bit_depth.value)
         if len(raw) < height * (1 + scanline_bytes):
             raise InvalidImageFormatError("Corrupted scanline data")
 
@@ -88,22 +90,33 @@ class PngType_RGBA(BaseImageDecoder):
         i = 0
 
         for _ in range(height):
-
             filter_type = mv[i]
             i += 1
 
             row = mv[i:i + scanline_bytes]
             i += scanline_bytes
 
-            out = PngFilter.apply( filter_type, prev, row, width,channels )
-
+            out = PngFilter.apply(filter_type, prev, row, width,FORMAT.bytes_per_pixel)
             prev = out
 
-            for p in range(0, scanline_bytes, channels):
-                r, g, b, a = PngType_RGBA._read_pixel(out, p)
-                yield PngType_RGBA._blend(r, g, b, a)
+            for p in range(0, scanline_bytes,FORMAT.bytes_per_pixel):
 
+                r = out[p]
+                g = out[p + 1]
+                b = out[p + 2]
+                a = out[p + 3]
 
+                inv_a = 255 - a
+                fr = (r * a + 255 * inv_a) // 255
+                fg = (g * a + 255 * inv_a) // 255
+                fb = (b * a + 255 * inv_a) // 255
+
+                value = (fr << 16) | (fg << 8) | fb
+
+                yield value
+    # =========================================================
+    # ADAM7 INTERLACED GENERATOR
+    # =========================================================
     @staticmethod
     def _decode_adam7_generator( raw: bytes, width: int, height: int ,channels: int) -> Generator[int, None, None]:
 
@@ -113,9 +126,9 @@ class PngType_RGBA(BaseImageDecoder):
         i = 0
         total_len = len(raw)
 
-        # -------------------------
-        # RECONSTRUCTION
-        # -------------------------
+        # -----------------------------------------------------
+        # PASSES ADAM7 RECONSTRUCTION
+        # -----------------------------------------------------
         for start_x, start_y, step_x, step_y in ADAM7:
 
             pass_width = (width - start_x + step_x - 1) // step_x
@@ -123,10 +136,13 @@ class PngType_RGBA(BaseImageDecoder):
 
             if pass_width <= 0 or pass_height <= 0:
                 continue
+            scanline_bytes = PngScanline.calculate(width=pass_width, channels=channels, bit_depth=FORMAT.bit_depth.value)
 
-            scanline_bytes = pass_width * channels
             prev = bytearray(scanline_bytes)
 
+            # -------------------------------------------------
+            # ROWS
+            # -------------------------------------------------
             for row in range(pass_height):
 
                 if i >= total_len:
@@ -141,46 +157,38 @@ class PngType_RGBA(BaseImageDecoder):
                 scan = mv[i:i + scanline_bytes]
                 i += scanline_bytes
 
-                out = PngFilter.apply( filter_type, prev, scan, pass_width,channels )
+                out = PngFilter.apply(filter_type,prev,scan,pass_width,FORMAT.bytes_per_pixel)
 
                 prev = out
 
                 p = 0
-
+                # ---------------------------------------------
+                # PIXELS
+                # ---------------------------------------------
                 for col in range(pass_width):
-
                     x = start_x + col * step_x
                     y = start_y + row * step_y
-                    r, g, b, a = PngType_RGBA._read_pixel(out, p)
                     if x < width and y < height:
-                        final[y * width + x] = PngType_RGBA._blend(r, g, b, a)
-                    p += channels
+                        r = out[p]
+                        g = out[p + 1]
+                        b = out[p + 2]
+                        a = out[p + 3]
 
+                        inv_a = 255 - a
+                        fr = (r * a + 255 * inv_a) // 255
+                        fg = (g * a + 255 * inv_a) // 255
+                        fb = (b * a + 255 * inv_a) // 255
+
+                        value =(fr << 16) | (fg << 8) | fb
+
+                        final[y * width + x] =value
+                    p += channels
 
         # -------------------------
         # YIELD FINAL ORDER
         # -------------------------
         for px in final:
             yield px
-
-    @staticmethod
-    def _read_pixel(out: bytes, p: int) -> tuple[int, int, int, int]:
-        r = out[p]
-        g = out[p + 1]
-        b = out[p + 2]
-        a = out[p + 3]
-        return r, g,b, a
-
-    # =========================================================
-    # BLEND (fond blanc)
-    # =========================================================
-    @staticmethod
-    def _blend(r: int, g: int, b: int, a: int) -> int:
-        inv_a = 255 - a
-        fr = (r * a + 255 * inv_a) // 255
-        fg = (g * a + 255 * inv_a) // 255
-        fb = (b * a + 255 * inv_a) // 255
-        return (fr << 16) | (fg << 8) | fb
 
     # =========================================================
     # COLOR CONVERTER

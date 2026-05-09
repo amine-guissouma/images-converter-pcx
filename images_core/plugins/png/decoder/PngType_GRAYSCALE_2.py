@@ -4,29 +4,25 @@ import zlib
 
 from images_core.core.detection.image_format_enum import ImageFormat
 from images_core.core.interface.base_Image_decoder import BaseImageDecoder
-
 from images_core.domain.image import PCXImage, Color
+from images_core.exception.image_exception import InvalidImageFormatError
 
-from images_core.exception.image_exception import (
-    InvalidImageFormatError
-)
-
+from images_core.plugins.png.decoder.png_format import PngFormat
 from images_core.plugins.png.parsing.chunk_parser import PngChunkParser
 from images_core.plugins.png.parsing.pngHeaderParser import PngHeaderParser
 
-from images_core.plugins.png.png_Enum.pngChannels import PngChannels
 from images_core.plugins.png.png_Enum.pngInterlaceMethod import PngInterlaceMethod
 from images_core.plugins.png.png_adam7 import ADAM7
-from images_core.plugins.png.png_encoding_enum import PngEncoding
 from images_core.plugins.png.png_filter_applier import PngFilter
 from images_core.plugins.png.png_palette_builder import PaletteBuilder
 from images_core.plugins.png.png_palette_map_builder import PaletteMapBuilder
 from images_core.plugins.png.png_pixel_builder import PixelBuilder
+from images_core.plugins.png.png_scanline import PngScanline
 
 from images_core.registry.decorators import register_decoder
 
-
-@register_decoder(ImageFormat.PNG, PngEncoding.GRAYSCALE_2)
+FORMAT = PngFormat.GRAYSCALE_2
+@register_decoder(ImageFormat.PNG,FORMAT.png_encoding)
 class PngType_Grayscale2(BaseImageDecoder):
 
     # =========================================================
@@ -43,25 +39,22 @@ class PngType_Grayscale2(BaseImageDecoder):
     @staticmethod
     def _decode(data: bytes, force: bool):
 
-        encoding = PngEncoding.GRAYSCALE_2
+        encoding = FORMAT.png_encoding
 
         width, height = PngHeaderParser.parse(data, expected_encoding=encoding)
 
         interlace = PngHeaderParser.get_interlace(data)
         idat = PngChunkParser.extract_idat(data=data)
-        channels = PngChannels.GRAYSCALE.value
         raw = zlib.decompress(idat)
 
         pixel_keys = PngType_Grayscale2._get_pixel_keys(
-            channels=channels,width=width, height=height, raw=raw, interlace=interlace)
+            channels=FORMAT.channels.value,width=width, height=height, raw=raw, interlace=interlace)
 
         palette_map = PaletteMapBuilder.build(pixel_keys=pixel_keys,encoding=encoding,force=force)
 
         pixels = PixelBuilder.build(pixel_keys=pixel_keys, palette_map=palette_map, force=force)
         palette = PaletteBuilder.build(palette_map=palette_map,to_color=PngType_Grayscale2.to_color)
-
         return width, height, pixels, palette
-
     # =========================================================
     # PIXEL KEYS
     # =========================================================
@@ -85,11 +78,7 @@ class PngType_Grayscale2(BaseImageDecoder):
     @staticmethod
     def _scanlines_generator(raw: bytes, width: int, height: int, channels: int) -> Generator[int, None, None]:
 
-
-
-        pixels_per_byte = 4
-
-        scanline_bytes = ((width * channels + pixels_per_byte - 1)// pixels_per_byte)
+        scanline_bytes = PngScanline.calculate(width=width,channels=channels,bit_depth=FORMAT.bit_depth.value)
 
         if len(raw) < height * (1 + scanline_bytes):
             raise InvalidImageFormatError("Corrupted scanline data")
@@ -97,25 +86,22 @@ class PngType_Grayscale2(BaseImageDecoder):
         mv = memoryview(raw)
 
         prev = bytearray(scanline_bytes)
-
         i = 0
 
         for _ in range(height):
-
             filter_type = mv[i]
             i += 1
 
             row = mv[i:i + scanline_bytes]
             i += scanline_bytes
 
-            out = PngFilter.apply(filter_type,prev,row,scanline_bytes,channels)
+            out = PngFilter.apply(filter_type, prev, row, width,FORMAT.bytes_per_pixel)
 
             prev = out
-
             pixel_index = 0
+
             # todo diff RGB
             for byte in out:
-
                 for gray in (
                     (byte >> 6) & 0b11,
                     (byte >> 4) & 0b11,
@@ -134,8 +120,6 @@ class PngType_Grayscale2(BaseImageDecoder):
     @staticmethod
     def _decode_adam7_generator( raw: bytes, width: int, height: int ,channels: int) -> Generator[int, None, None]:
 
-        # todo diff RGB
-        pixels_per_byte = 4
         final = array('B', [0]) * (width * height)
 
         mv = memoryview(raw)
@@ -143,7 +127,7 @@ class PngType_Grayscale2(BaseImageDecoder):
         total_len = len(raw)
 
         # -----------------------------------------------------
-        # PASSES ADAM7
+        # PASSES ADAM7 RECONSTRUCTION
         # -----------------------------------------------------
         for start_x, start_y, step_x, step_y in ADAM7:
 
@@ -152,8 +136,7 @@ class PngType_Grayscale2(BaseImageDecoder):
 
             if pass_width <= 0 or pass_height <= 0:
                 continue
-            # todo diff RGB
-            scanline_bytes =  (pass_width * channels + pixels_per_byte - 1)// pixels_per_byte
+            scanline_bytes = PngScanline.calculate(width=pass_width, channels=channels, bit_depth=FORMAT.bit_depth.value)
 
             prev = bytearray(scanline_bytes)
 
@@ -174,7 +157,7 @@ class PngType_Grayscale2(BaseImageDecoder):
                 scan = mv[i:i + scanline_bytes]
                 i += scanline_bytes
 
-                out = PngFilter.apply(filter_type, prev, scan,scanline_bytes,channels)
+                out = PngFilter.apply(filter_type,prev,scan,scanline_bytes,FORMAT.bytes_per_pixel)
 
                 prev = out
 
@@ -199,7 +182,7 @@ class PngType_Grayscale2(BaseImageDecoder):
                         if x < width and y < height:
                             final[y * width + x] = gray
 
-                        pixel_index += 1
+                        pixel_index += FORMAT.bytes_per_pixel
 
         # -----------------------------------------------------
         # FINAL ORDER
