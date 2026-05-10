@@ -38,6 +38,9 @@ class PngColorConverter:
         if png_format == PngFormat.INDEXED_8:
             return PngColorConverter._indexed
 
+        if png_format == PngFormat.INDEXED_8_ALPHA:
+            return PngColorConverter._indexed_alpha
+
         # 16-bit
         # =========================================================
         if png_format == PngFormat.GRAYSCALE_16:
@@ -49,7 +52,7 @@ class PngColorConverter:
         if png_format == PngFormat.RGBA_16:
             return PngColorConverter._rgba16
 
-        raise ValueError(f"Unsupported format: {png_format}")
+        raise ValueError(f"No color converter for format : {png_format.name}")
     # Low bit depth grayscale
     # =========================================================
     @staticmethod
