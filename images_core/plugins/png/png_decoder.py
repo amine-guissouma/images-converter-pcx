@@ -8,7 +8,6 @@ from images_core.plugins.png.png_color_converter import PngColorConverter
 from images_core.plugins.png.png_palette_builder import PaletteBuilder
 from images_core.plugins.png.png_palette_map_builder import PaletteMapBuilder
 from images_core.plugins.png.png_pixel_builder import PixelBuilder
-from images_core.plugins.png.png_pixel_reader import PngPixelReader
 
 
 class PngDecoder:
@@ -26,9 +25,8 @@ class PngDecoder:
         idat = PngChunkParser.extract_idat(data=data)
         raw = zlib.decompress(idat)
 
-        read_pixel = PngPixelReader.get_reader(png_format=png_format)
         pixel_keys = PngPixelStream.get_pixel_keys(
-            width=width, height=height, raw=raw, interlace=interlace,png_format=png_format,read_pixel=read_pixel)
+            width=width, height=height, raw=raw, interlace=interlace,png_format=png_format)
 
         palette_map = PaletteMapBuilder.build(pixel_keys=pixel_keys,encoding=encoding,force=force)
 
@@ -47,13 +45,12 @@ class PngDecoder:
         idat = PngChunkParser.extract_idat(data=data)
 
         raw = zlib.decompress(idat)
-        read_pixel = PngPixelReader.get_reader(png_format=png_format)
         plte = PngChunkParser.extract_plte(data=data)
 
         trns = PngChunkParser.extract_trns(data=data) if png_format == PngFormat.INDEXED_8_ALPHA else None
 
         pixels = PngPixelStream.get_pixel_keys(
-            width=width, height=height, raw=raw, interlace=interlace, png_format=png_format, read_pixel=read_pixel, trns=trns)
+            width=width, height=height, raw=raw, interlace=interlace, png_format=png_format,  trns=trns)
 
         palette_map = PaletteMapBuilder.build_with_plte( plte=plte)
         convert = PngColorConverter.get_convert(png_format=png_format)

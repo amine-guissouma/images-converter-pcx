@@ -1,10 +1,11 @@
 from array import array
-from typing import Callable, Generator, Union, Optional
+from typing import Generator, Union, Optional
 
 from images_core.exception.image_exception import InvalidImageFormatError
 from images_core.plugins.png.decoder.png_format import PngFormat, BitDepth
 from images_core.plugins.png.png_Enum.pngInterlaceMethod import PngInterlaceMethod
 from images_core.plugins.png.png_filter_applier import PngFilter
+from images_core.plugins.png.png_pixel_reader import PngPixelReader
 from images_core.plugins.png.png_scanline import PngScanline
 
 
@@ -22,20 +23,20 @@ class PngPixelStream:
 
     @staticmethod
     def get_pixel_keys(width: int,height: int,raw: bytes,interlace: int
-        ,read_pixel: Callable,png_format: PngFormat,trns: Optional[bytes]=None) -> list[int]:
+        ,png_format: PngFormat,trns: Optional[bytes]=None) -> list[int]:
 
         if interlace == PngInterlaceMethod.NONE:
-            return  list(PngPixelStream._scanlines(raw=raw,width=width,height=height, read_pixel=read_pixel,png_format=png_format,trns=trns))
+            return  list(PngPixelStream._scanlines(raw=raw,width=width,height=height,png_format=png_format,trns=trns))
 
         if interlace == PngInterlaceMethod.ADAM7:
-            return list(PngPixelStream._adam7(raw=raw,width=width,height=height, read_pixel=read_pixel,png_format=png_format,trns=trns))
+            return list(PngPixelStream._adam7(raw=raw,width=width,height=height,png_format=png_format,trns=trns))
 
         raise InvalidImageFormatError(f"Unknown interlace mode: {interlace}")
 
 
 
     @staticmethod
-    def _scanlines(  raw: bytes,  width: int,  height: int,  read_pixel: Callable,  png_format: PngFormat,trns: Optional[bytes]) -> Generator[int, None, None]:
+    def _scanlines(  raw: bytes,  width: int,  height: int,  png_format: PngFormat,trns: Optional[bytes]) -> Generator[int, None, None]:
 
         scanline_bytes = PngScanline.calculate(width=width,channels=png_format.channels.value,bit_depth=png_format.bit_depth.value)
 
@@ -43,6 +44,14 @@ class PngPixelStream:
 
         prev = bytearray(scanline_bytes)
         i = 0
+        is_low_byte = BitDepth.is_low_bytee(bit_depth=png_format.bit_depth)
+
+        if is_low_byte :
+            read_pixel = PngPixelReader.get_low_bit_reader(png_format=png_format)
+        else :
+            read_pixel =PngPixelReader.get_reader(png_format=png_format)
+
+
         for _ in range(height):
             filter_type = mv[i]
             i += 1
@@ -52,14 +61,14 @@ class PngPixelStream:
 
             out = PngFilter.apply(filter_type=filter_type, prev= prev, row= row, width= width,BytesPerPixel= png_format.bytes_per_pixel)
             prev = out
-
             # -----------------------------------------
             # PACKED PIXELS (1/2/4 bits)
             # -----------------------------------------
-            if png_format.bit_depth == BitDepth.BIT_1 or png_format.bit_depth == BitDepth.BIT_2 or png_format.bit_depth == BitDepth.BIT_4 :
+            if is_low_byte :
                 pixel_index = 0
                 for byte in out:
-                    for value in PngPixelStream.read_pixel_low_bite(byte, png_format.bit_depth):
+
+                    for value in read_pixel(byte):
                         if pixel_index >= width:
                             break
                         yield value
@@ -70,34 +79,27 @@ class PngPixelStream:
             # -----------------------------------------
             else:
                 for p in range(0, scanline_bytes, png_format.bytes_per_pixel):
+
                     if trns:
                         value = read_pixel(out, p, trns)
                     else:
                         value = read_pixel(out, p)
                     yield value
 
-
     @staticmethod
-    def read_pixel_low_bite(byte: int, mode: BitDepth) -> Generator[int, None, None]:
-        if mode ==  BitDepth.BIT_1:
-            return ((byte >> b) & 1 for b in range(7, -1, -1))
-
-        if mode ==  BitDepth.BIT_2:
-            return ((byte >> s) & 0b11 for s in (6, 4, 2, 0))
-
-        if mode ==  BitDepth.BIT_4:
-            return ((byte >> s) & 0x0F for s in (4, 0))
-
-        raise InvalidImageFormatError(f"Unknown bit mode: {mode}")
-
-
-    @staticmethod
-    def _adam7( raw: bytes, width: int, height: int, read_pixel: Callable, png_format: PngFormat,trns: Optional[bytes]) -> Generator[int, None, None]:
+    def _adam7( raw: bytes, width: int, height: int, png_format: PngFormat,trns: Optional[bytes]) -> Generator[int, None, None]:
 
         final = PngPixelStream._get_final(png_format,  width * height)
         mv = memoryview(raw)
         i = 0
         total_len = len(raw)
+
+        is_low_byte = BitDepth.is_low_byte(bit_depth=png_format.bit_depth)
+
+        if is_low_byte :
+            read_pixel = PngPixelReader.get_low_bit_reader(png_format=png_format)
+        else :
+            read_pixel = PngPixelReader.get_reader(png_format=png_format)
 
         # -----------------------------------------------------
         # PASSES ADAM7 RECONSTRUCTION
@@ -132,13 +134,15 @@ class PngPixelStream:
                 prev = out
 
                 p = 0
+
                 # ---------------------------------------------
                 # PACKED PIXELS (1/2/4 bits)
                 # ---------------------------------------------
-                if png_format.bit_depth == BitDepth.BIT_1 or png_format.bit_depth == BitDepth.BIT_2 or png_format.bit_depth == BitDepth.BIT_4:
+                if is_low_byte:
                     col = 0
                     for byte in out:
-                        for value in PngPixelStream.read_pixel_low_bite( byte,png_format.bit_depth):
+
+                        for value in read_pixel(byte):
 
                             if col >= pass_width:
                                 break

@@ -12,6 +12,7 @@ class PngPixelReader:
     def get_low_bit_reader(png_format: PngFormat) -> LowBitReader:
         # Low bit depth grayscale
         # =========================================================
+        print(png_format.name)
         if png_format == PngFormat.GRAYSCALE_1:
             return PngPixelReader._grayscale1
 
@@ -21,7 +22,7 @@ class PngPixelReader:
         if png_format ==  PngFormat.GRAYSCALE_4:
             return PngPixelReader._grayscale4
 
-        raise ValueError(f"Unsupported format: {png_format}")
+        raise ValueError(f"low_bit_reader Unsupported format: {png_format}")
 
 
     @staticmethod
@@ -60,7 +61,7 @@ class PngPixelReader:
             return PngPixelReader._rgba16
 
 
-        raise ValueError(f"Unsupported format: {png_format}")
+        raise ValueError(f"reader 8bit 16 bit Unsupported format: {png_format}")
 
 
     # Low bit depth grayscale

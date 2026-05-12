@@ -44,6 +44,10 @@ class BitDepth(Enum):
     BIT_16 = 16
     UNKNOWN = -1
 
+    @staticmethod
+    def is_low_byte( bit_depth:BitDepth):
+       return  bit_depth in (BitDepth.BIT_1 , BitDepth.BIT_2 , BitDepth.BIT_4)
+
 class BytesPerSample(Enum):
     """
     Nombre d'octets utilisés pour stocker un sample (canal).
