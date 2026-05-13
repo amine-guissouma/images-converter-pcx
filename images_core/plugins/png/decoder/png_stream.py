@@ -36,25 +36,42 @@ class PngPixelStream:
 
 
     @staticmethod
-    def _scanlines(  raw: bytes,  width: int,  height: int,  png_format: PngFormat,trns: Optional[bytes]) -> Generator[int, None, None]:
+    def _scanlines(raw: bytes,width: int,height: int,png_format: PngFormat,trns: Optional[bytes]) -> Generator[int, None, None]:
 
         scanline_bytes = PngScanline.calculate(width=width,channels=png_format.channels.value,bit_depth=png_format.bit_depth.value)
 
         mv = memoryview(raw)
+        total_len = len(raw)
 
         prev = bytearray(scanline_bytes)
         i = 0
-        is_low_byte = BitDepth.is_low_bytee(bit_depth=png_format.bit_depth)
+        # FIX TYPO
+        is_low_bit = BitDepth.is_low_bit(bit_depth=png_format.bit_depth)
 
-        if is_low_byte :
+        if is_low_bit :
             read_pixel = PngPixelReader.get_low_bit_reader(png_format=png_format)
         else :
             read_pixel =PngPixelReader.get_reader(png_format=png_format)
 
+        # -------------------------------------------------
+        # ROWS
+        # -------------------------------------------------
+        for row_index in range(height):
 
-        for _ in range(height):
+            # ---------------------------------------------
+            # FILTER BYTE CHECK
+            # ---------------------------------------------
+            if i >= total_len:
+                raise InvalidImageFormatError(  f"Corrupted PNG scanline at row {row_index}: "  f"missing filter byte")
+
             filter_type = mv[i]
             i += 1
+
+            # ---------------------------------------------
+            #  BOUNDS CHECK
+            # ---------------------------------------------
+            if i + scanline_bytes > total_len:
+                raise InvalidImageFormatError(  f"Corrupted PNG scanline at row {row_index}: "  f"incomplete scanline data")
 
             row = mv[i:i + scanline_bytes]
             i += scanline_bytes
@@ -64,7 +81,7 @@ class PngPixelStream:
             # -----------------------------------------
             # PACKED PIXELS (1/2/4 bits)
             # -----------------------------------------
-            if is_low_byte :
+            if is_low_bit :
                 pixel_index = 0
                 for byte in out:
 
@@ -94,7 +111,7 @@ class PngPixelStream:
         i = 0
         total_len = len(raw)
 
-        is_low_byte = BitDepth.is_low_byte(bit_depth=png_format.bit_depth)
+        is_low_byte = BitDepth.is_low_bit(bit_depth=png_format.bit_depth)
 
         if is_low_byte :
             read_pixel = PngPixelReader.get_low_bit_reader(png_format=png_format)
@@ -118,13 +135,19 @@ class PngPixelStream:
             # ROWS
             # -------------------------------------------------
             for row in range(pass_height):
+                # ---------------------------------------------
+                # FILTER BYTE CHECK
+                # ---------------------------------------------
                 if i >= total_len:
-                    raise InvalidImageFormatError("Corrupted Adam7 data")
+                    raise InvalidImageFormatError(f"Corrupted Adam7 data at row {row}: "  f"incomplete scanline data")
 
                 filter_type = mv[i]
                 i += 1
+                # ---------------------------------------------
+                #  BOUNDS CHECK
+                # ---------------------------------------------
                 if i + scanline_bytes > total_len:
-                    raise InvalidImageFormatError("Corrupted Adam7 data")
+                    raise InvalidImageFormatError(f"Corrupted Adam7 data at row {row}: "  f"incomplete scanline data")
 
                 scan = mv[i:i + scanline_bytes]
                 i += scanline_bytes

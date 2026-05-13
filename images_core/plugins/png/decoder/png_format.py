@@ -45,7 +45,7 @@ class BitDepth(Enum):
     UNKNOWN = -1
 
     @staticmethod
-    def is_low_byte( bit_depth:BitDepth):
+    def is_low_bit(bit_depth:BitDepth):
        return  bit_depth in (BitDepth.BIT_1 , BitDepth.BIT_2 , BitDepth.BIT_4)
 
 class BytesPerSample(Enum):
