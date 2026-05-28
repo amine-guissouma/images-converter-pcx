@@ -12,16 +12,16 @@ ENCODING_MAP = {
     (PngBitDepth.BIT_4, PngColorType.GRAYSCALE): PngEncoding.GRAYSCALE_4,
 
     # 8 BIT
-    (PngBitDepth.BIT_8, PngColorType.GRAYSCALE): PngEncoding.GRAYSCALE,
-    (PngBitDepth.BIT_8, PngColorType.TRUECOLOR): PngEncoding.RGB,
-    (PngBitDepth.BIT_8, PngColorType.GRAYSCALE_ALPHA): PngEncoding.GRAYSCALE_ALPHA,
-    (PngBitDepth.BIT_8, PngColorType.TRUECOLOR_ALPHA): PngEncoding.RGBA,
-    (PngBitDepth.BIT_8, PngColorType.INDEXED): PngEncoding.INDEXED,
+    (PngBitDepth.BIT_8, PngColorType.GRAYSCALE): PngEncoding.GRAYSCALE_8,
+    (PngBitDepth.BIT_8, PngColorType.TRUECOLOR): PngEncoding.RGB_8,
+    (PngBitDepth.BIT_8, PngColorType.GRAYSCALE_ALPHA): PngEncoding.GRAYSCALE_ALPHA_8,
+    (PngBitDepth.BIT_8, PngColorType.TRUECOLOR_ALPHA): PngEncoding.RGB_ALPHA_8,
+    (PngBitDepth.BIT_8, PngColorType.INDEXED): PngEncoding.INDEXED_8,
 
     # 16 BIT
     (PngBitDepth.BIT_16, PngColorType.GRAYSCALE): PngEncoding.GRAYSCALE_16,
     (PngBitDepth.BIT_16, PngColorType.TRUECOLOR): PngEncoding.RGB_16,
-    (PngBitDepth.BIT_16, PngColorType.TRUECOLOR_ALPHA): PngEncoding.RGBA_16,
+    (PngBitDepth.BIT_16, PngColorType.TRUECOLOR_ALPHA): PngEncoding.RGB_ALPHA_16,
 }
 
 
@@ -37,7 +37,7 @@ class PngEncodingResolver:
         if encoding is None:
             return PngEncoding.UNKNOWN
 
-        if encoding is not PngEncoding.INDEXED:
+        if encoding is not PngEncoding.INDEXED_8:
             return encoding
 
         # =========================================================
@@ -46,4 +46,4 @@ class PngEncodingResolver:
         if has_plte is False:
             raise InvalidImageFormatError("Indexed PNG without PLTE")
 
-        return PngEncoding.INDEXED_ALPHA if has_trns else PngEncoding.INDEXED
+        return PngEncoding.INDEXED_TRNS_8 if has_trns else PngEncoding.INDEXED_8

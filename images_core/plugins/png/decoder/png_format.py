@@ -77,30 +77,46 @@ class PngFormat(Enum):
     (ColorType, Channels, BitDepth, BytesPerSample,AlphaMode,PngEncoding)
     """
     #                       |    ColorType              | Channels          | BitDepth           | BytesPerSample   | AlphaMode     |PngEncoding
-    # Standard 8-bit types
+    # RGB INDEXED
     # ========================================================
-    INDEXED_8           =  ( ColorType.INDEXED,         Channels.ONE,       BitDepth.BIT_8,     BytesPerSample.ONE, AlphaMode.NONE, PngEncoding.INDEXED)
-    INDEXED_8_ALPHA     =  ( ColorType.INDEXED,         Channels.ONE,       BitDepth.BIT_8,     BytesPerSample.ONE, AlphaMode.TRNS, PngEncoding.INDEXED_ALPHA)
 
-    GRAYSCALE_8         =  ( ColorType.GRAYSCALE,       Channels.ONE,       BitDepth.BIT_8,     BytesPerSample.ONE, AlphaMode.NONE, PngEncoding.GRAYSCALE)
-    GRAYSCALE_ALPHA_8   =  ( ColorType.GRAYSCALE_ALPHA, Channels.TWO,       BitDepth.BIT_8,     BytesPerSample.ONE, AlphaMode.FULL, PngEncoding.GRAYSCALE_ALPHA)
+    INDEXED_1           =  ( ColorType.INDEXED,         Channels.ONE,       BitDepth.BIT_1,     BytesPerSample.ONE, AlphaMode.NONE, PngEncoding.INDEXED_1)
+    INDEXED_2           =  ( ColorType.INDEXED,         Channels.ONE,       BitDepth.BIT_2,     BytesPerSample.ONE, AlphaMode.NONE, PngEncoding.INDEXED_2)
+    INDEXED_4           =  ( ColorType.INDEXED,         Channels.ONE,       BitDepth.BIT_4,     BytesPerSample.ONE, AlphaMode.NONE, PngEncoding.INDEXED_4)
 
-    RGB_8               =  ( ColorType.TRUECOLOR,       Channels.THREE,     BitDepth.BIT_8,     BytesPerSample.ONE, AlphaMode.NONE, PngEncoding.RGB)
-    RGBA_8              =  ( ColorType.TRUECOLOR_ALPHA, Channels.FOUR,      BitDepth.BIT_8,     BytesPerSample.ONE, AlphaMode.FULL, PngEncoding.RGBA)
+    INDEXED_8           =  ( ColorType.INDEXED,         Channels.ONE,       BitDepth.BIT_8,     BytesPerSample.ONE, AlphaMode.NONE, PngEncoding.INDEXED_8)
 
-    # 16-bit variants
+    INDEXED_8_ALPHA     =  ( ColorType.INDEXED,         Channels.ONE,       BitDepth.BIT_8,     BytesPerSample.ONE, AlphaMode.TRNS, PngEncoding.INDEXED_TRNS_8)
+
+
     # =========================================================
-    GRAYSCALE_16        = ( ColorType.GRAYSCALE,        Channels.ONE,       BitDepth.BIT_16,    BytesPerSample.TWO, AlphaMode.NONE, PngEncoding.GRAYSCALE_16)
-    GRAYSCALE_ALPHA_16  = ( ColorType.GRAYSCALE_ALPHA,  Channels.TWO,       BitDepth.BIT_16,    BytesPerSample.TWO, AlphaMode.FULL, PngEncoding.GRAYSCALE_ALPHA)
-
+    # RGB
+    # =========================================================
+    RGB_8               =  ( ColorType.TRUECOLOR,       Channels.THREE,     BitDepth.BIT_8,     BytesPerSample.ONE, AlphaMode.NONE, PngEncoding.RGB_8)
+    RGBA_8              =  ( ColorType.TRUECOLOR_ALPHA, Channels.FOUR,      BitDepth.BIT_8,     BytesPerSample.ONE, AlphaMode.FULL, PngEncoding.RGB_ALPHA_8)
     RGB_16              = ( ColorType.TRUECOLOR,        Channels.THREE,     BitDepth.BIT_16,    BytesPerSample.TWO, AlphaMode.NONE, PngEncoding.RGB_16)
-    RGBA_16             = ( ColorType.TRUECOLOR_ALPHA,  Channels.FOUR,      BitDepth.BIT_16,    BytesPerSample.TWO, AlphaMode.FULL, PngEncoding.RGBA_16)
+    RGBA_16             = ( ColorType.TRUECOLOR_ALPHA,  Channels.FOUR,      BitDepth.BIT_16,    BytesPerSample.TWO, AlphaMode.FULL, PngEncoding.RGB_ALPHA_16)
 
-    # Low bit depth grayscale
+
+
+    # =========================================================
+    # GRAYSCALE LOW BIT DEPTH
     # =========================================================
     GRAYSCALE_1         = ( ColorType.GRAYSCALE,        Channels.ONE,       BitDepth.BIT_1,     BytesPerSample.ONE, AlphaMode.NONE, PngEncoding.GRAYSCALE_1)
     GRAYSCALE_2         = ( ColorType.GRAYSCALE,        Channels.ONE,       BitDepth.BIT_2,     BytesPerSample.ONE, AlphaMode.NONE, PngEncoding.GRAYSCALE_2)
     GRAYSCALE_4         = ( ColorType.GRAYSCALE,        Channels.ONE,       BitDepth.BIT_4,     BytesPerSample.ONE, AlphaMode.NONE, PngEncoding.GRAYSCALE_4)
+    # =========================================================
+    # GRAYSCALE 8bit
+    # =========================================================
+    GRAYSCALE_8         =  ( ColorType.GRAYSCALE,       Channels.ONE,       BitDepth.BIT_8,     BytesPerSample.ONE, AlphaMode.NONE, PngEncoding.GRAYSCALE_8)
+    GRAYSCALE_ALPHA_8   =  ( ColorType.GRAYSCALE_ALPHA, Channels.TWO,       BitDepth.BIT_8,     BytesPerSample.ONE, AlphaMode.FULL, PngEncoding.GRAYSCALE_ALPHA_8)
+
+    # =========================================================
+    # GRAYSCALE 16-bit
+    # =========================================================
+    GRAYSCALE_16        = ( ColorType.GRAYSCALE,        Channels.ONE,       BitDepth.BIT_16,    BytesPerSample.TWO, AlphaMode.NONE, PngEncoding.GRAYSCALE_16)
+    GRAYSCALE_ALPHA_16  = ( ColorType.GRAYSCALE_ALPHA,  Channels.TWO,       BitDepth.BIT_16,    BytesPerSample.TWO, AlphaMode.FULL, PngEncoding.GRAYSCALE_ALPHA_8)
+
 
     # fallback
     # =========================================================
