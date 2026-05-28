@@ -1,6 +1,6 @@
 import zlib
 
-from images_core.plugins.png.decoder.png_format import PngFormat
+from images_core.plugins.png.png_Enum.png_format import PngFormat
 from images_core.plugins.png.decoder.png_stream import PngPixelStream
 from images_core.plugins.png.parsing.chunk_parser import PngChunkParser
 from images_core.plugins.png.parsing.pngHeaderParser import PngHeaderParser

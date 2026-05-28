@@ -1,6 +1,6 @@
 from typing import Callable, Dict, List
 
-from images_core.plugins.png.decoder.png_format import PngFormat
+from images_core.plugins.png.png_Enum.png_format import PngFormat
 
 PixelReader = Callable[..., int]
 LowBitReader = Callable[[int], List[int]]
