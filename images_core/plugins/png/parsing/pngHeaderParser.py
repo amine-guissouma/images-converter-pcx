@@ -4,7 +4,7 @@ from typing import Tuple
 from images_core.exception.image_exception import InvalidImageFormatError
 from images_core.plugins.png.png_encoding_resolver import PngEncodingResolver
 from images_core.plugins.png.parsing.chunk_parser import PngChunkParser
-from images_core.plugins.png.png_encoding_enum import PngEncoding
+from images_core.plugins.png.png_Enum.png_encoding_enum import PngEncoding
 from images_core.plugins.png.png_Enum.pngBitDepth import PngBitDepth
 from images_core.plugins.png.png_Enum.pngColorType import PngColorType
 from images_core.plugins.png.png_Enum.pngChunkType import PngChunkType

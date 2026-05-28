@@ -1,7 +1,6 @@
 from enum import Enum
 
-from images_core.plugins.png.png_encoding_enum import PngEncoding
-
+from images_core.plugins.png.png_Enum.png_encoding_enum import PngEncoding
 
 
 class ColorType(Enum):

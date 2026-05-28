@@ -7,7 +7,7 @@ from images_core.plugins.png.layout.png_layout import PngOffset
 from images_core.plugins.png.png_Enum.pngBitDepth import PngBitDepth
 from images_core.plugins.png.png_Enum.pngChunkType import PngChunkType
 from images_core.plugins.png.png_Enum.pngColorType import PngColorType
-from images_core.plugins.png.png_encoding_enum import PngEncoding
+from images_core.plugins.png.png_Enum.png_encoding_enum import PngEncoding
 from images_core.registry.decorators import register_encoding_detector
 
 
