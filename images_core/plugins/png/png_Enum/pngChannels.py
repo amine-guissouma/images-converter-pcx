@@ -1,20 +1,35 @@
 from enum import Enum
 
 
-class PngChannels(Enum):
-    """ Nombre de channels selon le type PNG (IHDR color_type)
+class Channels(Enum):
+    """
+    Nombre de canaux par pixel.
 
-    Correspondance PNG officielle :
-    --------------------------------
-    GRAYSCALE (0)           → 1 canal  (Y)
-    TRUECOLOR (2)           → 3 canaux (R, G, B)
-    INDEXED (3)             → 1 canal  (index palette)
-    GRAYSCALE_ALPHA (4)     → 2 canaux (Y, A)
-    TRUECOLOR_ALPHA (6)     → 4 canaux (R, G, B, A)
+    nb canaux par format :
+        Grayscale 1-bit        → 1 canal
+        Grayscale 2-bit        → 1 canal
+        Grayscale 4-bit        → 1 canal
+        Grayscale 8-bit        → 1 canal
+        Grayscale 16-bit       → 1 canal
+
+        Indexed 1-bit          → 1 canal
+        Indexed 2-bit          → 1 canal
+        Indexed 4-bit          → 1 canal
+        Indexed 8-bit          → 1 canal
+
+        Grayscale+Alpha 8-bit  → 2 canaux
+        Grayscale+Alpha 16-bit → 2 canaux
+
+        RGB 8-bit              → 3 canaux
+        RGB 16-bit             → 3 canaux
+
+        RGBA 8-bit             → 4 canaux
+        RGBA 16-bit            → 4 canaux
     """
 
-    GRAYSCALE = 1          # color_type = 0
-    TRUECOLOR = 3          # RGB (color_type = 2)
-    INDEXED = 1            # palette index (color_type = 3)
-    GRAYSCALE_ALPHA = 2    # color_type = 4
-    TRUECOLOR_ALPHA = 4    # RGBA (color_type = 6)
+    ONE = 1
+    TWO = 2
+    THREE = 3
+    FOUR = 4
+
+    UNKNOWN = -1

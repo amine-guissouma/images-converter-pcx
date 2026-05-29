@@ -1,12 +1,19 @@
 from enum import Enum
 
+from images_core.plugins.png.png_Enum.png_bit_depth import BitDepth
+
 
 class PngColorType(Enum):
-    # todo lien direct avce PngChannels
-    # PngColorType          # PngChannels
+    """
+    Type PNG définissant le modèle de couleur (color_type PNG spec).
+    Correspond directement au champ IHDR du format PNG.
+    """
 
-    GRAYSCALE = 0           # GRAYSCALE = 1
-    TRUECOLOR = 2           # TRUECOLOR = 3
-    INDEXED = 3             # INDEXED = 1
-    GRAYSCALE_ALPHA = 4     # GRAYSCALE_ALPHA = 2
-    TRUECOLOR_ALPHA = 6     # TRUECOLOR_ALPHA = 4
+    GRAYSCALE = 0
+    TRUECOLOR = 2
+    INDEXED = 3
+    GRAYSCALE_ALPHA = 4
+    TRUECOLOR_ALPHA = 6
+
+    UNKNOWN = -1            # fallback
+

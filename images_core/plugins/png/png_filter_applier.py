@@ -1,5 +1,4 @@
 from images_core.exception.image_exception import ImageProcessNotImplementedError
-from images_core.plugins.png.png_Enum.pngChannels import PngChannels
 from images_core.plugins.png.png_Enum.pngFilterType import PngFilterType
 
 
