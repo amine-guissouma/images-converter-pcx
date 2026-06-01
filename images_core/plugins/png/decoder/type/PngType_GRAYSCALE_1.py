@@ -3,13 +3,13 @@ from images_core.core.interface.base_Image_decoder import BaseImageDecoder
 from images_core.domain.image import PCXImage
 
 from images_core.plugins.png.png_Enum.png_format import PngFormat
-from images_core.plugins.png.png_decoder import PngDecoder
+from images_core.plugins.png.decoder.png_decoder import PngDecoder
 
 from images_core.registry.decorators import register_decoder
 
-FORMAT = PngFormat.RGB_16
+FORMAT = PngFormat.GRAYSCALE_1
 @register_decoder(ImageFormat.PNG,FORMAT.png_encoding)
-class PngType_RGB16(BaseImageDecoder):
+class PngType_Grayscale1(BaseImageDecoder):
 
     @staticmethod
     def to_image(data: bytes, force: bool = False) -> PCXImage:

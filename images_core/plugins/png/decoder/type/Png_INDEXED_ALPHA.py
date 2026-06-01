@@ -3,13 +3,13 @@ from images_core.core.interface.base_Image_decoder import BaseImageDecoder
 from images_core.domain.image import PCXImage
 
 from images_core.plugins.png.png_Enum.png_format import PngFormat
-from images_core.plugins.png.png_decoder import PngDecoder
+from images_core.plugins.png.decoder.png_decoder import PngDecoder
 
 from images_core.registry.decorators import register_decoder
 
-FORMAT = PngFormat.INDEXED_8
+FORMAT = PngFormat.INDEXED_8_ALPHA
 @register_decoder(ImageFormat.PNG,FORMAT.png_encoding)
-class PngType_INDEXED(BaseImageDecoder):
+class PngType_INDEXED_ALPHA(BaseImageDecoder):
 
     @staticmethod
     def to_image(data: bytes, force: bool = False) -> PCXImage:

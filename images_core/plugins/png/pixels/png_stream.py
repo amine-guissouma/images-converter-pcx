@@ -4,9 +4,9 @@ from typing import Generator, Union, Optional
 from images_core.exception.image_exception import InvalidImageFormatError
 from images_core.plugins.png.png_Enum.png_format import PngFormat, BitDepth
 from images_core.plugins.png.png_Enum.png_interlace_method import PngInterlaceMethod
-from images_core.plugins.png.png_filter_applier import PngFilter
-from images_core.plugins.png.png_pixel_reader import PngPixelReader
-from images_core.plugins.png.png_scanline import PngScanline
+from images_core.plugins.png.filters.png_filter_applier import PngFilter
+from images_core.plugins.png.pixels.png_pixel_reader import PngPixelReader
+from images_core.plugins.png.pixels.png_scanline import PngScanline
 
 
 class PngPixelStream:

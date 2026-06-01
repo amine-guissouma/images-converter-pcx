@@ -3,7 +3,7 @@ from typing import Tuple
 
 from images_core.exception.image_exception import InvalidImageFormatError
 from images_core.plugins.png.png_Enum.png_bit_depth import BitDepth
-from images_core.plugins.png.png_encoding_resolver import PngEncodingResolver
+from images_core.plugins.png.decoder.png_encoding_resolver import PngEncodingResolver
 from images_core.plugins.png.parsing.chunk_parser import PngChunkParser
 from images_core.plugins.png.png_Enum.png_encoding_enum import PngEncoding
 from images_core.plugins.png.png_Enum.png_color_type import PngColorType
