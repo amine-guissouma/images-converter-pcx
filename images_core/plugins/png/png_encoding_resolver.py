@@ -3,7 +3,7 @@ from typing import Optional
 from images_core.exception.image_exception import InvalidImageFormatError
 from images_core.plugins.png.png_Enum.png_bit_depth import BitDepth
 
-from images_core.plugins.png.png_Enum.pngColorType import PngColorType
+from images_core.plugins.png.png_Enum.png_color_type import PngColorType
 from images_core.plugins.png.png_Enum.png_encoding_enum import PngEncoding
 
 ENCODING_MAP = {

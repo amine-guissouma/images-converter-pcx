@@ -6,8 +6,8 @@ from images_core.plugins.png.png_Enum.png_bit_depth import BitDepth
 from images_core.plugins.png.png_encoding_resolver import PngEncodingResolver
 from images_core.plugins.png.parsing.chunk_parser import PngChunkParser
 from images_core.plugins.png.png_Enum.png_encoding_enum import PngEncoding
-from images_core.plugins.png.png_Enum.pngColorType import PngColorType
-from images_core.plugins.png.png_Enum.pngChunkType import PngChunkType
+from images_core.plugins.png.png_Enum.png_color_type import PngColorType
+from images_core.plugins.png.png_Enum.png_chunk_type import PngChunkType
 from images_core.plugins.png.layout.png_layout import PngOffset
 from images_core.plugins.png.validation.pngvalidator import PngValidator
 

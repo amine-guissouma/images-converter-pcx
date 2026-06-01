@@ -2,7 +2,7 @@ import zlib
 
 from images_core.exception.image_exception import InvalidImageFormatError
 from images_core.plugins.png.layout.png_layout import PngChunkLayout, PngOffset
-from images_core.plugins.png.png_Enum.pngChunkType import PngChunkType
+from images_core.plugins.png.png_Enum.png_chunk_type import PngChunkType
 
 
 class PngChunkParser:
