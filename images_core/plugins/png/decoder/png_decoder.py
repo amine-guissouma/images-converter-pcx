@@ -1,5 +1,6 @@
 import zlib
 
+from images_core.plugins.png.spec.png_chunk_type import PngChunkType
 from images_core.plugins.png.spec.png_format import PngFormat
 from images_core.plugins.png.pixels.png_pixel_stream import PngPixelStream
 from images_core.plugins.png.parsing.chunk_parser import PngChunkParser
@@ -22,7 +23,8 @@ class PngDecoder:
         width, height = PngHeaderParser.parse(data, expected_encoding=encoding)
 
         interlace = PngHeaderParser.get_interlace(data)
-        idat = PngChunkParser.extract_idat(data=data)
+        chunks = PngChunkParser.parse(data)
+        idat = PngChunkParser.join(chunks,PngChunkType.IDAT)
         raw = zlib.decompress(idat)
 
         pixel_keys = PngPixelStream.get_pixel_keys(
@@ -42,12 +44,15 @@ class PngDecoder:
         width, height = PngHeaderParser.parse(data, expected_encoding=encoding)
 
         interlace = PngHeaderParser.get_interlace(data)
-        idat = PngChunkParser.extract_idat(data=data)
+
+        chunks = PngChunkParser.parse(data)
+        idat = PngChunkParser.join(chunks,PngChunkType.IDAT)
+        plte = PngChunkParser.get(chunks,PngChunkType.PLTE)
+        trns = PngChunkParser.get(chunks,PngChunkType.tRNS)
+
 
         raw = zlib.decompress(idat)
-        plte = PngChunkParser.extract_plte(data=data)
 
-        trns = PngChunkParser.extract_trns(data=data) if png_format == PngFormat.INDEXED_8_ALPHA else None
 
         pixels = PngPixelStream.get_pixel_keys(
             width=width, height=height, raw=raw, interlace=interlace, png_format=png_format,  trns=trns)

@@ -95,9 +95,9 @@ class PngHeaderParser:
         has_trns = None
 
         if expected_encoding in (PngEncoding.INDEXED_8, PngEncoding.INDEXED_TRNS_8):
-            chunks = PngChunkParser.extract_types(data)
-            has_plte = PngChunkType.PLTE.value in chunks
-            has_trns = PngChunkType.tRNS.value in chunks
+            chunks = PngChunkParser.parse(data)
+            has_plte = PngChunkType.PLTE in chunks
+            has_trns = PngChunkType.tRNS in chunks
 
         encoding = PngEncodingResolver.find(
             bit_depth=BitDepth(bit_depth),

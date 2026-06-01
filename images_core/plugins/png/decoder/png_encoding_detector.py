@@ -38,10 +38,10 @@ class PngConverter(BaseEncodingDetector):
         # =========================================================
         # 4. Analyse des chunks
         # =========================================================
-        chunk_types =PngChunkParser.extract_types(data)
+        chunk_types =PngChunkParser.parse(data)
 
-        has_trns = PngChunkType.tRNS.value in chunk_types
-        has_plte = PngChunkType.PLTE.value in chunk_types
+        has_trns = PngChunkType.tRNS in chunk_types
+        has_plte = PngChunkType.PLTE in chunk_types
 
         encoding = PngEncodingResolver.find(bit_depth, color_type, has_plte, has_trns)
         return encoding
