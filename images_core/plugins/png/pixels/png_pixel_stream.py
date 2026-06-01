@@ -5,7 +5,7 @@ from images_core.exception.image_exception import InvalidImageFormatError
 from images_core.plugins.png.spec.png_format import PngFormat, BitDepth
 from images_core.plugins.png.spec.png_interlace_method import PngInterlaceMethod
 from images_core.plugins.png.filters.png_filter_applier import PngFilter
-from images_core.plugins.png.pixels.png_pixel_reader import PngPixelReader
+from images_core.plugins.png.pixels.png_pixel_reader import PngPixelReaderFactory
 from images_core.plugins.png.pixels.png_scanline import PngScanline
 
 
@@ -49,9 +49,9 @@ class PngPixelStream:
         is_low_bit = BitDepth.is_low_bit(bit_depth=png_format.bit_depth)
 
         if is_low_bit :
-            read_pixel = PngPixelReader.get_low_bit_reader(png_format=png_format)
+            read_pixel = PngPixelReaderFactory.get_low_bit_reader(png_format=png_format)
         else :
-            read_pixel =PngPixelReader.get_reader(png_format=png_format)
+            read_pixel =PngPixelReaderFactory.get_reader(png_format=png_format)
 
         # -------------------------------------------------
         # ROWS
@@ -114,9 +114,9 @@ class PngPixelStream:
         is_low_byte = BitDepth.is_low_bit(bit_depth=png_format.bit_depth)
 
         if is_low_byte :
-            read_pixel = PngPixelReader.get_low_bit_reader(png_format=png_format)
+            read_pixel = PngPixelReaderFactory.get_low_bit_reader(png_format=png_format)
         else :
-            read_pixel = PngPixelReader.get_reader(png_format=png_format)
+            read_pixel = PngPixelReaderFactory.get_reader(png_format=png_format)
 
         # -----------------------------------------------------
         # PASSES ADAM7 RECONSTRUCTION
