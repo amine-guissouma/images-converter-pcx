@@ -4,7 +4,7 @@ from images_core.plugins.png.spec.png_format import PngFormat
 from images_core.plugins.png.pixels.png_pixel_stream import PngPixelStream
 from images_core.plugins.png.parsing.chunk_parser import PngChunkParser
 from images_core.plugins.png.parsing.png_header_parser import PngHeaderParser
-from images_core.plugins.png.pixels.png_color_converter import PngColorConverter
+from images_core.plugins.png.pixels.png_color_converter import PngColorConverterFactory
 from images_core.plugins.png.palette.png_palette_builder import PaletteBuilder
 from images_core.plugins.png.palette.png_palette_map_builder import PaletteMapBuilder
 from images_core.plugins.png.pixels.png_pixel_builder import PixelBuilder
@@ -32,7 +32,7 @@ class PngDecoder:
 
         pixels = PixelBuilder.build(pixel_keys=pixel_keys, palette_map=palette_map, force=force)
 
-        convert = PngColorConverter.get_convert(png_format=png_format)
+        convert = PngColorConverterFactory.get_converter(png_format=png_format)
         palette =  PaletteBuilder.build(palette_map=palette_map, to_color=convert)
         return width, height, pixels, palette
     
@@ -53,6 +53,6 @@ class PngDecoder:
             width=width, height=height, raw=raw, interlace=interlace, png_format=png_format,  trns=trns)
 
         palette_map = PaletteMapBuilder.build_with_plte( plte=plte)
-        convert = PngColorConverter.get_convert(png_format=png_format)
+        convert = PngColorConverterFactory.get_converter(png_format=png_format)
         palette = PaletteBuilder.build(palette_map=palette_map, to_color=convert)
         return width, height, pixels, palette
