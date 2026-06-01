@@ -1,6 +1,6 @@
 from typing import Dict, List
 from images_core.exception.image_exception import TooManyColorsError, InvalidImageFormatError
-from images_core.plugins.png.png_Enum.png_encoding_enum import PngEncoding
+from images_core.plugins.png.spec.png_encoding_enum import PngEncoding
 
 MAX_COLORS = 256
 

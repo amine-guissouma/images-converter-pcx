@@ -1,11 +1,11 @@
 from enum import Enum
 
-from images_core.plugins.png.png_Enum.png_channels import Channels
-from images_core.plugins.png.png_Enum.png_color_type import PngColorType
-from images_core.plugins.png.png_Enum.png_alpha_mode import AlphaMode
-from images_core.plugins.png.png_Enum.png_bit_depth import BitDepth
-from images_core.plugins.png.png_Enum.png_bytes_per_sample import BytesPerSample
-from images_core.plugins.png.png_Enum.png_encoding_enum import PngEncoding
+from images_core.plugins.png.spec.png_channels import Channels
+from images_core.plugins.png.spec.png_color_type import PngColorType
+from images_core.plugins.png.spec.png_alpha_mode import AlphaMode
+from images_core.plugins.png.spec.png_bit_depth import BitDepth
+from images_core.plugins.png.spec.png_bytes_per_sample import BytesPerSample
+from images_core.plugins.png.spec.png_encoding_enum import PngEncoding
 
 
 class PngFormat(Enum):

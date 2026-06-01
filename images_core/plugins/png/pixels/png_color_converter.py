@@ -1,7 +1,7 @@
 from typing import Callable
 
 from images_core.domain.image import Color
-from images_core.plugins.png.png_Enum.png_format import PngFormat
+from images_core.plugins.png.spec.png_format import PngFormat
 
 
 class PngColorConverter:

@@ -1,6 +1,6 @@
 from images_core.exception.image_exception import InvalidImageFormatError
 from images_core.plugins.png.layout.png_layout import PngOffset
-from images_core.plugins.png.png_Enum.png_chunk_type import PngChunkType
+from images_core.plugins.png.spec.png_chunk_type import PngChunkType
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 

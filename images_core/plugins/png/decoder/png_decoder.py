@@ -1,9 +1,9 @@
 import zlib
 
-from images_core.plugins.png.png_Enum.png_format import PngFormat
-from images_core.plugins.png.pixels.png_stream import PngPixelStream
+from images_core.plugins.png.spec.png_format import PngFormat
+from images_core.plugins.png.pixels.png_pixel_stream import PngPixelStream
 from images_core.plugins.png.parsing.chunk_parser import PngChunkParser
-from images_core.plugins.png.parsing.pngHeaderParser import PngHeaderParser
+from images_core.plugins.png.parsing.png_header_parser import PngHeaderParser
 from images_core.plugins.png.pixels.png_color_converter import PngColorConverter
 from images_core.plugins.png.palette.png_palette_builder import PaletteBuilder
 from images_core.plugins.png.palette.png_palette_map_builder import PaletteMapBuilder

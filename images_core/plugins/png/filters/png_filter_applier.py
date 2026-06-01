@@ -1,5 +1,5 @@
 from images_core.exception.image_exception import ImageProcessNotImplementedError
-from images_core.plugins.png.png_Enum.png_filter_type import PngFilterType
+from images_core.plugins.png.spec.png_filter_type import PngFilterType
 
 
 class PngFilter:

@@ -1,13 +1,13 @@
 from images_core.core.detection.image_format_enum import ImageFormat
 from images_core.core.interface.base_encoding_detector import BaseEncodingDetector
-from images_core.plugins.png.png_Enum.png_bit_depth import BitDepth
+from images_core.plugins.png.spec.png_bit_depth import BitDepth
 from images_core.plugins.png.decoder.png_encoding_resolver import PngEncodingResolver
 from images_core.plugins.png.parsing.chunk_parser import  PngChunkParser
-from images_core.plugins.png.validation.pngvalidator import PngValidator
+from images_core.plugins.png.validation.png_validator import PngValidator
 from images_core.plugins.png.layout.png_layout import PngOffset
-from images_core.plugins.png.png_Enum.png_chunk_type import PngChunkType
-from images_core.plugins.png.png_Enum.png_color_type import PngColorType
-from images_core.plugins.png.png_Enum.png_encoding_enum import PngEncoding
+from images_core.plugins.png.spec.png_chunk_type import PngChunkType
+from images_core.plugins.png.spec.png_color_type import PngColorType
+from images_core.plugins.png.spec.png_encoding_enum import PngEncoding
 from images_core.registry.decorators import register_encoding_detector
 
 
