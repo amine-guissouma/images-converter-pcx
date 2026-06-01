@@ -1,6 +1,5 @@
 from enum import Enum
 
-from images_core.plugins.png.png_Enum.png_bit_depth import BitDepth
 
 
 class PngColorType(Enum):

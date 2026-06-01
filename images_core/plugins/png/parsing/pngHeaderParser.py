@@ -2,10 +2,10 @@ import struct
 from typing import Tuple
 
 from images_core.exception.image_exception import InvalidImageFormatError
+from images_core.plugins.png.png_Enum.png_bit_depth import BitDepth
 from images_core.plugins.png.png_encoding_resolver import PngEncodingResolver
 from images_core.plugins.png.parsing.chunk_parser import PngChunkParser
 from images_core.plugins.png.png_Enum.png_encoding_enum import PngEncoding
-from images_core.plugins.png.png_Enum.pngBitDepth import PngBitDepth
 from images_core.plugins.png.png_Enum.pngColorType import PngColorType
 from images_core.plugins.png.png_Enum.pngChunkType import PngChunkType
 from images_core.plugins.png.layout.png_layout import PngOffset
@@ -100,7 +100,7 @@ class PngHeaderParser:
             has_trns = PngChunkType.tRNS.value in chunks
 
         encoding = PngEncodingResolver.find(
-            bit_depth=PngBitDepth(bit_depth),
+            bit_depth=BitDepth(bit_depth),
             color_type=PngColorType(color_type),
             has_plte=has_plte,
             has_trns=has_trns

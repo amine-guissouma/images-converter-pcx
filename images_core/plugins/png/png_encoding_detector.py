@@ -1,10 +1,10 @@
 from images_core.core.detection.image_format_enum import ImageFormat
 from images_core.core.interface.base_encoding_detector import BaseEncodingDetector
+from images_core.plugins.png.png_Enum.png_bit_depth import BitDepth
 from images_core.plugins.png.png_encoding_resolver import PngEncodingResolver
 from images_core.plugins.png.parsing.chunk_parser import  PngChunkParser
 from images_core.plugins.png.validation.pngvalidator import PngValidator
 from images_core.plugins.png.layout.png_layout import PngOffset
-from images_core.plugins.png.png_Enum.pngBitDepth import PngBitDepth
 from images_core.plugins.png.png_Enum.pngChunkType import PngChunkType
 from images_core.plugins.png.png_Enum.pngColorType import PngColorType
 from images_core.plugins.png.png_Enum.png_encoding_enum import PngEncoding
@@ -30,7 +30,7 @@ class PngConverter(BaseEncodingDetector):
         raw_color_type = data[PngOffset.IHDR_COLOR_TYPE]
 
         try:
-            bit_depth = PngBitDepth(raw_bit_depth)
+            bit_depth = BitDepth(raw_bit_depth)
             color_type = PngColorType(raw_color_type)
         except ValueError:
             return PngEncoding.UNKNOWN

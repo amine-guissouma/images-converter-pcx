@@ -1,6 +1,6 @@
 from enum import Enum
 
-from images_core.plugins.png.png_Enum.pngChannels import Channels
+from images_core.plugins.png.png_Enum.png_channels import Channels
 from images_core.plugins.png.png_Enum.pngColorType import PngColorType
 from images_core.plugins.png.png_Enum.png_alpha_mode import AlphaMode
 from images_core.plugins.png.png_Enum.png_bit_depth import BitDepth

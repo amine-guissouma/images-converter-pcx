@@ -12,6 +12,7 @@ class BitDepth(Enum):
     BIT_4 = 4
     BIT_8 = 8
     BIT_16 = 16
+
     UNKNOWN = -1
 
     @staticmethod
