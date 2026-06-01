@@ -5,7 +5,7 @@ from images_core.exception.image_exception import InvalidImageFormatError
 from images_core.plugins.png.spec.png_format import PngFormat, BitDepth
 from images_core.plugins.png.spec.png_interlace_method import PngInterlaceMethod
 from images_core.plugins.png.filters.png_filter_applier import PngFilter
-from images_core.plugins.png.pixels.png_pixel_reader import PngPixelReaderFactory
+from images_core.plugins.png.pixels.png_pixel_reader_factory import PngPixelReaderFactory
 from images_core.plugins.png.pixels.png_scanline import PngScanline
 
 
