@@ -16,83 +16,64 @@ FOLDER_IMAGE: Dict[str, str] = {
     # traitement  ok
     #  "pcx16_packed.pcx": "pcx",
     # png
-    # "png_indexed_alpha.png": "png",
-    # "PngINDEXED.png": "png",
+    "png_indexed_alpha.png": "png",
+    "PngINDEXED.png": "png",
     # "png_encoding_RGBA.png": "png",
-    # "PNG_RGBA_Adam7.png": "png",          # OK
+    "PNG_RGBA_Adam7.png": "png",          # OK
 
     # png générer
-    # "GRAYSCALE_1.png": "png_generated",             # PngEncoding.GRAYSCALE_1
-    # "GRAYSCALE_2.png": "png_generated",             # PngEncoding.GRAYSCALE_2
-    # "GRAYSCALE_4.png": "png_generated",             # PngEncoding.GRAYSCALE_4
-
-    # "INDEXED.png": "png_generated",                 # PngEncoding.INDEXED
-    # "INDEXED_ALPHA.png": "png_generated",           #
-
-    # "RGB.png": "png_generated",                     # PngEncoding.RGB
-    # "RGBA.png": "png_generated",                    # PngEncoding.RGBA #TypeError: PngIHDR() takes no arguments
-    # "GRAYSCALE.png": "png_generated",               # PngEncoding.GRAYSCALE
-
-    # "GRAYSCALE_16.png": "png_generated",  # todo OK
-
-    # todo "GRAYSCALE_ALPHA.png": "png_generated",         # PngEncoding.GRAYSCALE_ALPHA # InvalidImageFormatError:  [DECODER FACTORY] Decoder not exist for : PNG Encoding GRAYSCALE ALPHA
-    # "RGB_16.png": "png_generated",
-    # todo "RGBA_16.png": "png_generated",
-
-    # "Arcade - Altered Beast - Bosses - Stage 1 Boss.png":"png" ,
-    # "544897.png":"png",
-    # todo new sprite a faire
-}
-FOLDER_IMAGE: Dict[str, str] = {
-# TODO ENCODING ADAM_7
-# TODO lOW BIT
-'ADAM_7_GRAYSCALE_1.png' : 'png_generated',
-    # 'ADAM_7_GRAYSCALE_2.png' : 'png_generated',
-'ADAM_7_GRAYSCALE_4.png' : 'png_generated',
-
-# TODO 8 BIT
- 'ADAM_7_GRAYSCALE.png' : 'png_generated',
- 'ADAM_7_GRAYSCALE_ALPHA.png' : 'png_generated',
- 'ADAM_7_GRAYSCALE_TRNS.png' : 'png_generated',
-
- 'ADAM_7_INDEXED.png' : 'png_generated',
- 'ADAM_7_INDEXED_ALPHA.png' : 'png_generated',
-
-
-'ADAM_7_RGB.png' : 'png_generated',
- 'ADAM_7_RGB_TRNS.png' : 'png_generated',
- 'ADAM_7_RGBA.png' : 'png_generated',
-
-# TODO 16 BIT
- 'ADAM_7_GRAYSCALE_16.png' : 'png_generated',
- 'ADAM_7_RGBA_16.png' : 'png_generated', # todo fix
- 'ADAM_7_RGB_16.png' : 'png_generated',
-
-
-# TODO ENCODING ------------------------------------------------------
-# TODO lOW BIT
-  'GRAYSCALE_1.png' : 'png_generated',
-  'GRAYSCALE_2.png' : 'png_generated',
-   'GRAYSCALE_4.png' : 'png_generated',
+# # TODO ENCODING
+#
+# # TODO lOW BIT
+# "GRAYSCALE_1.png" : "png_generated",
+# "GRAYSCALE_2.png" : "png_generated",
+# "GRAYSCALE_4.png" : "png_generated",
 #
 # # TODO 8 BIT
+# "GRAYSCALE_8.png" : "png_generated",
+# "GRAYSCALE_ALPHA_8.png" : "png_generated",
+# "GRAYSCALE_TRNS_8.png" : "png_generated",
 #
-  'GRAYSCALE.png' : 'png_generated',
-  'GRAYSCALE_ALPHA.png' : 'png_generated',
-  'GRAYSCALE_TRNS.png' : 'png_generated',
+# "INDEXED_8.png" : "png_generated",
+# "INDEXED_TRNS_8.png" : "png_generated",
+#
+# "RGB_8.png" : "png_generated",
+# "RGB_ALPHA_8.png" : "png_generated",
+# "RGB_TRNS_8.png" : "png_generated",
+#
+# # TODO 16 BIT
+# "RGB_16.png" : "png_generated",
+# "RGB_ALPHA_16.png" : "png_generated",
+# "GRAYSCALE_16.png" : "png_generated",
+# "GRAYSCALE_ALPHA_16.png" : "png_generated",
+#
+#
+#
+# # TODO ENCODING ADAM_7
+#
+# # TODO lOW BIT
+# "ADAM_7_GRAYSCALE_1.png" :'png_generated',
+# "ADAM_7_GRAYSCALE_2.png" :'png_generated',
+# "ADAM_7_GRAYSCALE_4.png" :'png_generated',
+#
+# # TODO 8 BIT
+# "ADAM_7_GRAYSCALE_8.png" :'png_generated',
+# "ADAM_7_GRAYSCALE_ALPHA_8.png" :'png_generated',
+# "ADAM_7_GRAYSCALE_TRNS_8.png" :'png_generated',
+#
+# "ADAM_7_INDEXED_8.png" :'png_generated',
+# "ADAM_7_INDEXED_TRNS_8.png" :'png_generated',
+#
+# "ADAM_7_RGB_8.png" :'png_generated',
+# "ADAM_7_RGB_ALPHA_8.png" :'png_generated',
+# "ADAM_7_RGB_TRNS_8.png" :'png_generated',
+#
+# # TODO 16 BIT
+# "ADAM_7_RGB_16.png" :'png_generated',
+# "ADAM_7_RGB_ALPHA_16.png" :'png_generated',
+# "ADAM_7_GRAYSCALE_16.png" :'png_generated',
+# "ADAM_7_GRAYSCALE_ALPHA_16.png" :'png_generated',
 
- 'INDEXED.png' : 'png_generated',
-  'INDEXED_ALPHA.png' : 'png_generated',
-
-  'RGB.png' : 'png_generated',
-  'RGB_TRNS.png' : 'png_generated',
-  'RGBA.png' : 'png_generated',
-
- # TODO 16 BIT
-'GRAYSCALE_16.png' : 'png_generated',
- 'RGBA_16.png' : 'png_generated',
- 'RGB_16.png' : 'png_generated',
-"PNG_RGBA_Adam7.png": "png",  # OK
 
 }
 
