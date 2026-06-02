@@ -54,10 +54,8 @@ class PngDecoder:
         raw = zlib.decompress(idat)
 
 
-        pixels = PngPixelStream.get_pixel_keys(
-            width=width, height=height, raw=raw, interlace=interlace, png_format=png_format,  trns=trns)
+        pixels = PngPixelStream.get_pixel_keys( width=width, height=height, raw=raw, interlace=interlace, png_format=png_format,  trns=trns)
 
-        palette_map = PaletteMapBuilder.build_with_plte( plte=plte)
-        convert = PngColorConverterFactory.get_converter(png_format=png_format)
-        palette = PaletteBuilder.build(palette_map=palette_map, to_color=convert)
+        palette = PaletteBuilder.build_with_plte( plte=plte)
+
         return width, height, pixels, palette
