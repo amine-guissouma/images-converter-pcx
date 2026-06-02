@@ -17,45 +17,28 @@ class PngDecoder:
     # PIPELINE
     # =========================================================
     @staticmethod
-    def decode(data: bytes, force: bool,png_format :PngFormat):
+    def decode(data: bytes, png_format: PngFormat,force: bool=False):
 
         encoding = png_format.png_encoding
         width, height = PngHeaderParser.parse(data, expected_encoding=encoding)
 
         interlace = PngHeaderParser.get_interlace(data)
         chunks = PngChunkParser.parse(data)
-        idat = PngChunkParser.join(chunks,PngChunkType.IDAT)
-        raw = zlib.decompress(idat)
+        plte = PngChunkParser.get(chunks,PngChunkType.PLTE)
 
-        pixel_keys = PngPixelStream.get_pixel_keys(
-            width=width, height=height, raw=raw, interlace=interlace,png_format=png_format)
+        if plte is not None:
+            pixels = PngPixelStream.get_pixel_keys(
+                chunks=chunks, width=width, height=height, interlace=interlace, png_format=png_format)
+            palette = PaletteBuilder.build_with_plte(plte=plte)
 
-        palette_map = PaletteMapBuilder.build(pixel_keys=pixel_keys,encoding=encoding,force=force)
+        else:
+            pixel_keys = PngPixelStream.get_pixel_keys(
+                chunks=chunks, width=width, height=height, interlace=interlace, png_format=png_format)
 
-        pixels = PixelBuilder.build(pixel_keys=pixel_keys, palette_map=palette_map, force=force)
+            palette_map = PaletteMapBuilder.build(pixel_keys=pixel_keys, encoding=encoding, force=force)
+            pixels = PixelBuilder.build(pixel_keys=pixel_keys, palette_map=palette_map, force=force)
+            convert = PngColorConverterFactory.get_converter(png_format=png_format)
+            palette = PaletteBuilder.build(palette_map=palette_map, to_color=convert)
 
-        convert = PngColorConverterFactory.get_converter(png_format=png_format)
-        palette =  PaletteBuilder.build(palette_map=palette_map, to_color=convert)
         return width, height, pixels, palette
     
-    @staticmethod
-    def decode_indexed(data: bytes,png_format :PngFormat):
-        encoding = png_format.png_encoding
-        width, height = PngHeaderParser.parse(data, expected_encoding=encoding)
-
-        interlace = PngHeaderParser.get_interlace(data)
-
-        chunks = PngChunkParser.parse(data)
-        idat = PngChunkParser.join(chunks,PngChunkType.IDAT)
-        plte = PngChunkParser.get(chunks,PngChunkType.PLTE)
-        trns = PngChunkParser.get(chunks,PngChunkType.tRNS)
-
-
-        raw = zlib.decompress(idat)
-
-
-        pixels = PngPixelStream.get_pixel_keys( width=width, height=height, raw=raw, interlace=interlace, png_format=png_format,  trns=trns)
-
-        palette = PaletteBuilder.build_with_plte( plte=plte)
-
-        return width, height, pixels, palette

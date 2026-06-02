@@ -1,7 +1,10 @@
+import zlib
 from array import array
-from typing import Generator, Union, Optional
+from typing import Generator, Union
 
 from images_core.exception.image_exception import InvalidImageFormatError
+from images_core.plugins.png.parsing.chunk_parser import PngChunkParser
+from images_core.plugins.png.spec.png_chunk_type import PngChunkType
 from images_core.plugins.png.spec.png_format import PngFormat, BitDepth
 from images_core.plugins.png.spec.png_interlace_method import PngInterlaceMethod
 from images_core.plugins.png.filters.png_filter_applier import PngFilter
@@ -22,21 +25,24 @@ class PngPixelStream:
     ]
 
     @staticmethod
-    def get_pixel_keys(width: int,height: int,raw: bytes,interlace: int
-        ,png_format: PngFormat,trns: Optional[bytes]=None) -> list[int]:
+    def get_pixel_keys(chunks: dict[PngChunkType, list[bytes]],width: int,height: int,interlace: int
+        ,png_format: PngFormat) -> list[int]:
 
         if interlace == PngInterlaceMethod.NONE:
-            return  list(PngPixelStream._scanlines(raw=raw,width=width,height=height,png_format=png_format,trns=trns))
+            return  list(PngPixelStream._scanlines(chunks=chunks,width=width,height=height,png_format=png_format))
 
         if interlace == PngInterlaceMethod.ADAM7:
-            return list(PngPixelStream._adam7(raw=raw,width=width,height=height,png_format=png_format,trns=trns))
+            return list(PngPixelStream._adam7(chunks=chunks,width=width,height=height,png_format=png_format))
 
         raise InvalidImageFormatError(f"Unknown interlace mode: {interlace}")
 
 
 
     @staticmethod
-    def _scanlines(raw: bytes,width: int,height: int,png_format: PngFormat,trns: Optional[bytes]) -> Generator[int, None, None]:
+    def _scanlines(chunks: dict[PngChunkType, list[bytes]], width: int, height: int, png_format: PngFormat) -> Generator[int, None, None]:
+
+        idat = PngChunkParser.join(chunks, PngChunkType.IDAT)
+        raw = zlib.decompress(idat)
 
         scanline_bytes = PngScanline.calculate(width=width,channels=png_format.channels.value,bit_depth=png_format.bit_depth.value)
 
@@ -96,6 +102,7 @@ class PngPixelStream:
             # -----------------------------------------
             else:
                 for p in range(0, scanline_bytes, png_format.bytes_per_pixel):
+                    trns = PngChunkParser.get(chunks, PngChunkType.tRNS)
 
                     if trns:
                         value = read_pixel(out, p, trns)
@@ -104,7 +111,10 @@ class PngPixelStream:
                     yield value
 
     @staticmethod
-    def _adam7( raw: bytes, width: int, height: int, png_format: PngFormat,trns: Optional[bytes]) -> Generator[int, None, None]:
+    def _adam7( chunks: dict[PngChunkType, list[bytes]], width: int, height: int, png_format: PngFormat) -> Generator[int, None, None]:
+
+        idat = PngChunkParser.join(chunks,PngChunkType.IDAT)
+        raw = zlib.decompress(idat)
 
         final = PngPixelStream._get_final(png_format,  width * height)
         mv = memoryview(raw)
@@ -181,6 +191,7 @@ class PngPixelStream:
                 # NORMAL PIXELS (8/16 bits)
                 # ---------------------------------------------
                 else:
+                    trns = PngChunkParser.get(chunks, PngChunkType.tRNS)
                     for col in range(pass_width):
 
                         x = start_x + col * step_x

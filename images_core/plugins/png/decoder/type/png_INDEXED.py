@@ -13,5 +13,5 @@ class PngType_INDEXED(BaseImageDecoder):
 
     @staticmethod
     def to_image(data: bytes, force: bool = False) -> PCXImage:
-        w, h, px, pal = PngDecoder.decode_indexed(data=data, png_format=FORMAT)
+        w, h, px, pal = PngDecoder.decode(data=data, png_format=FORMAT, force=force)
         return PCXImage(width=w, height=h, pixels=px, palette=pal)
