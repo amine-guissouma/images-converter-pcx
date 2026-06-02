@@ -1,2 +1,9 @@
 colorama==0.4.6   # coloration de text dans la console
 numpy==2.4.4
+
+# génération d'image pour test
+
+ImageIO==2.37.3
+pypng==0.20220715.0
+# couteau suisse génération d'image pour test
+pillow==12.2.0
